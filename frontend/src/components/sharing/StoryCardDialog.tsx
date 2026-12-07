@@ -161,14 +161,15 @@ export default function StoryCardDialog({ open, onOpenChange, books, quotes, ini
     setDownloading(true);
     try {
       await document.fonts.ready;
-      const dataUrl = await toPng(cardRef.current, {
+            const opts = {
         width: CARD_W,
         height: CARD_H,
         pixelRatio: 1,
-        cacheBust: true,
-        backgroundColor: background === "transparent" ? undefined : background === "white" ? "#ffffff" : background === "black" ? "#0d0d0f" : undefined,
+        cacheBust: false,
         style: { transform: "none", margin: "0" },
-      });
+      };
+      await toPng(cardRef.current, opts);
+      const dataUrl = await toPng(cardRef.current, opts);
             const blob = await (await fetch(dataUrl)).blob();
       const file = new File([blob], "card-lumina.png", { type: "image/png" });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
