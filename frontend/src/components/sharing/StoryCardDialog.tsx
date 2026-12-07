@@ -156,21 +156,178 @@ export default function StoryCardDialog({ open, onOpenChange, books, quotes, ini
   const theme = themeFor(background, cover.data?.palette ?? DEFAULT_PALETTE);
   const coverLoading = Boolean(book?.cover_url) && cover.isLoading;
 
-  const download = async () => {
-    if (!cardRef.current || !book) return;
+    const download = async () => {
+    if (!book) return;
     setDownloading(true);
     try {
       await document.fonts.ready;
-            const opts = {
-        width: CARD_W,
-        height: CARD_H,
-        pixelRatio: 1,
-        cacheBust: false,
-        style: { transform: "none", margin: "0" },
+      const canvas = document.createElement("canvas");
+      canvas.width = CARD_W;
+      canvas.height = CARD_H;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("no ctx");
+
+      // 1. Fundo
+      const pal = cover.data?.palette ?? DEFAULT_PALETTE;
+      if (background === "black") {
+        ctx.fillStyle = "#0d0d0f";
+        ctx.fillRect(0, 0, CARD_W, CARD_H);
+      } else if (background === "white") {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, CARD_W, CARD_H);
+      } else if (background === "cover") {
+        const grad = ctx.createLinearGradient(0, 0, CARD_W * 0.27, CARD_H);
+        grad.addColorStop(0, pal.from);
+        grad.addColorStop(1, pal.to);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, CARD_W, CARD_H);
+      }
+
+      const hasQuote = quote.trim().length > 0;
+      const coverW = hasQuote ? 520 : 620;
+      const coverH = Math.round(coverW * 1.5);
+      const progress = Math.round(book.progress);
+      const pagesLabel = book.pages > 0 ? `${book.current_page} de ${book.pages} páginas` : `página ${book.current_page}`;
+
+      const wrapLines = (text: string, maxW: number, maxLines = 10) => {
+        const words = text.split(/\s+/);
+        const lines: string[] = [];
+        let line = "";
+        for (const w of words) {
+          const test = line ? `${line} ${w}` : w;
+          if (ctx.measureText(test).width > maxW && line) {
+            lines.push(line);
+            line = w;
+            if (lines.length >= maxLines) break;
+          } else {
+            line = test;
+          }
+        }
+        if (line && lines.length < maxLines) lines.push(line);
+        return lines;
       };
-      await toPng(cardRef.current, opts);
-      const dataUrl = await toPng(cardRef.current, opts);
-            const blob = await (await fetch(dataUrl)).blob();
+
+      const roundRect = (x: number, y: number, w: number, h: number, r: number) => {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      };
+
+      // Medidas verticais para centralizar igual ao preview
+      const maxContentW = CARD_W - 224;
+      ctx.font = "800 60px 'Playfair Display Variable', Georgia, serif";
+      const titleLines = showTitle ? wrapLines(book.title, 820, 2) : [];
+      const titleBlockH = showTitle ? 44 + titleLines.length * 64 + 16 + 44 : 0;
+
+      ctx.font = "italic 600 48px 'Playfair Display Variable', Georgia, serif";
+      const quoteLines = hasQuote ? wrapLines(`"${quote.trim()}"`, maxContentW, 6) : [];
+      const quoteBlockH = hasQuote ? 72 + quoteLines.length * 64 : 0;
+
+      const progressBlockH = 72 + 104 + 24 + 26;
+      const totalH = coverH + titleBlockH + progressBlockH + quoteBlockH;
+      let y = Math.round((CARD_H - totalH) / 2);
+
+      // 2. Capa do livro
+      const coverX = Math.round((CARD_W - coverW) / 2);
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,0.38)";
+      ctx.shadowBlur = 96;
+      ctx.shadowOffsetY = 48;
+      roundRect(coverX, y, coverW, coverH, 32);
+      ctx.fillStyle = "#8d79ff";
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      roundRect(coverX, y, coverW, coverH, 32);
+      ctx.clip();
+      if (coverData) {
+        const img = new Image();
+        img.src = coverData;
+        await img.decode();
+        const scale = Math.max(coverW / img.width, coverH / img.height);
+        const dw = img.width * scale;
+        const dh = img.height * scale;
+        ctx.drawImage(img, coverX + (coverW - dw) / 2, y + (coverH - dh) / 2, dw, dh);
+      } else {
+        const g = ctx.createLinearGradient(coverX, y, coverX + coverW * 0.35, y + coverH);
+        g.addColorStop(0, "#8d79ff");
+        g.addColorStop(1, "#6c3ce9");
+        ctx.fillStyle = g;
+        ctx.fillRect(coverX, y, coverW, coverH);
+      }
+      ctx.restore();
+      y += coverH;
+
+      if (theme.textShadow) {
+        ctx.shadowColor = "rgba(0,0,0,0.45)";
+        ctx.shadowBlur = 20;
+        ctx.shadowOffsetY = 4;
+      }
+
+      // 3. Título e autor
+      if (showTitle) {
+        y += 44;
+        ctx.textAlign = "center";
+        ctx.fillStyle = theme.text;
+        ctx.font = "800 60px 'Playfair Display Variable', Georgia, serif";
+        for (const l of titleLines) {
+          y += 60;
+          ctx.fillText(l, CARD_W / 2, y);
+          y += 4;
+        }
+        y += 16 + 38;
+        ctx.fillStyle = theme.muted;
+        ctx.font = "500 38px system-ui, sans-serif";
+        ctx.fillText(book.author, CARD_W / 2, y);
+      }
+
+      // 4. Progresso + barra
+      y += 72;
+      const leftX = 112;
+      const rightX = CARD_W - 112;
+      y += 94;
+      ctx.textAlign = "left";
+      ctx.fillStyle = theme.text;
+      ctx.font = "800 104px 'Playfair Display Variable', Georgia, serif";
+      ctx.fillText(`${progress}%`, leftX, y);
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = theme.muted;
+      ctx.font = "600 38px system-ui, sans-serif";
+      ctx.fillText(pagesLabel, rightX, y);
+
+      y += 24;
+      roundRect(leftX, y, maxContentW, 26, 13);
+      ctx.fillStyle = theme.track;
+      ctx.fill();
+
+      const fillW = Math.max(26, Math.round((maxContentW * Math.max(progress, 2)) / 100));
+      roundRect(leftX, y, fillW, 26, 13);
+      ctx.fillStyle = theme.fill;
+      ctx.fill();
+      y += 26;
+
+      // 5. Citação
+      if (hasQuote) {
+        y += 72;
+        ctx.textAlign = "center";
+        ctx.fillStyle = theme.text;
+        ctx.font = "italic 600 48px 'Playfair Display Variable', Georgia, serif";
+        for (const l of quoteLines) {
+          y += 56;
+          ctx.fillText(l, CARD_W / 2, y);
+          y += 8;
+        }
+      }
+
+      const blob = await new Promise<Blob>((resolve, reject) =>
+        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("blob"))), "image/png")
+      );
       const file = new File([blob], "card-lumina.png", { type: "image/png" });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({ files: [file], title: "Card Lumina" });
