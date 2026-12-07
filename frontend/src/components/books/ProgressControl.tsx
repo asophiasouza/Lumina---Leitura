@@ -27,7 +27,7 @@ export default function ProgressControl({ book, tone = "light", compact = false 
     mutationFn: (page: number) => apiPost<Book>(`/books/${book.id}/progress`, { current_page: page }),
     onSuccess: (updated) => {
       void client.invalidateQueries({ queryKey: ["books"] });
-      void client.invalidateQueries({ queryKey: ["challenge"] });
+      void client.invalidateQueries({ queryKey: ["challenges"] });
       toast.success(updated.status === "finished" ? "Livro concluído! Que leitura." : `Página ${updated.current_page} salva`);
     },
     onError: () => toast.error("Não foi possível salvar a página. Tente de novo."),

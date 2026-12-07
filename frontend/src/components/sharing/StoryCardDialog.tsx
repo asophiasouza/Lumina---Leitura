@@ -171,11 +171,11 @@ export default function StoryCardDialog({ open, onOpenChange, books, quotes, ini
       });
       const anchor = document.createElement("a");
       anchor.href = dataUrl;
-      anchor.download = "card-leitura.png";
+      anchor.download = "card-lumina.png";
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
-      toast.success("card-leitura.png salvo", { description: "1080×1920 — pronto para os Stories." });
+      toast.success("card-lumina.png salvo", { description: "1080×1920 — pronto para os Stories." });
     } catch {
       toast.error("Não foi possível gerar a imagem. Tente novamente.");
     } finally {

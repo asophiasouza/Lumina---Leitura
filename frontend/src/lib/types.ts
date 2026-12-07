@@ -11,6 +11,7 @@ export interface Book {
   status: BookStatus;
   current_page: number;
   progress: number;
+  challenge_tags: string[];
   created_at: string;
   updated_at: string;
 }
@@ -23,6 +24,7 @@ export interface BookDraft {
   genre: string;
   status: BookStatus;
   current_page?: number;
+  challenge_tags: string[];
 }
 
 export interface GoogleBookResult {
@@ -56,14 +58,25 @@ export interface Quote {
   created_at: string;
 }
 
-export interface Challenge {
+export interface ChallengeBook {
   id: string;
-  user_id: string;
-  month: string;
-  theme: string;
-  target_pages: number;
-  pages_read: number;
+  title: string;
+}
+
+export interface ChallengeTheme {
+  id: string;
+  name: string;
   accent: string;
-  created_at: string;
-  updated_at: string;
+  custom: boolean;
+  completed: number;
+  level: number;
+  next_target: number | null;
+  level_floor: number;
+  books: ChallengeBook[];
+}
+
+export interface ChallengeOverview {
+  levels: number[];
+  featured_id: string;
+  themes: ChallengeTheme[];
 }

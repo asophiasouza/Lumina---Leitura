@@ -15,6 +15,12 @@ class BookBase(BaseModel):
     genre: str = Field(default="Ficção", max_length=80)
     status: BookStatus = "unread"
     current_page: int = Field(default=0, ge=0)
+    challenge_tags: list[str] = Field(default_factory=list, max_length=20)
+
+    @field_validator("challenge_tags")
+    @classmethod
+    def clean_tags(cls, value: list[str]) -> list[str]:
+        return list(dict.fromkeys(tag.strip()[:80] for tag in value if tag.strip()))
 
     @field_validator("current_page")
     @classmethod
@@ -34,7 +40,12 @@ class BookUpdate(BaseModel):
     genre: str | None = Field(default=None, max_length=80)
     status: BookStatus | None = None
     current_page: int | None = Field(default=None, ge=0)
+    challenge_tags: list[str] | None = Field(default=None, max_length=20)
 
+    @field_validator("challenge_tags")
+    @classmethod
+    def clean_tags(cls, value: list[str] | None) -> list[str] | None:
+        return None if value is None else list(dict.fromkeys(tag.strip()[:80] for tag in value if tag.strip()))
 
 class Book(BookBase):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))

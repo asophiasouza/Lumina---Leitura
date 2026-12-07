@@ -26,6 +26,8 @@ INDEXES: dict[str, list[IndexModel]] = {
     ],
     "quotes": [IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="quotes_user_created")],
     "challenges": [IndexModel([("user_id", ASCENDING), ("month", ASCENDING)], name="challenge_user_month", unique=True)],
+    "challenge_themes": [IndexModel([("user_id", ASCENDING), ("created_at", ASCENDING)], name="themes_user_created"), IndexModel([("id", ASCENDING)], name="themes_id", unique=True)],
+    "challenge_prefs": [IndexModel([("user_id", ASCENDING)], name="prefs_user", unique=True)],
 }
 
 
