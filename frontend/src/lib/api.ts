@@ -25,10 +25,15 @@ export class ApiError extends Error {
 
 type JsonBody = unknown;
 
-async function request<T>(method: string, path: string, body?: JsonBody): Promise<T> {
+async function authHeaders(json: boolean): Promise<Headers> {
   const token = authTokenProvider ? await authTokenProvider() : null;
-  const headers = new Headers(body === undefined ? undefined : { "Content-Type": "application/json" });
+  const headers = new Headers(json ? { "Content-Type": "application/json" } : undefined);
   if (token) headers.set("Authorization", `Bearer ${token}`);
+  return headers;
+}
+
+async function request<T>(method: string, path: string, body?: JsonBody): Promise<T> {
+  const headers = await authHeaders(body !== undefined);
   const res = await fetch(`${BASE}${path}`, {
     method,
     headers,
@@ -54,3 +59,10 @@ export const apiPut = <T>(path: string, body?: JsonBody) => request<T>("PUT", pa
 export const apiPatch = <T>(path: string, body?: JsonBody) =>
   request<T>("PATCH", path, body ?? null);
 export const apiDelete = <T>(path: string) => request<T>("DELETE", path);
+
+// Binary GET (e.g. /covers?url=...) with the same auth as the JSON helpers.
+export async function apiGetBlob(path: string): Promise<Blob> {
+  const res = await fetch(`${BASE}${path}`, { headers: await authHeaders(false), credentials: "same-origin" });
+  if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null));
+  return res.blob();
+}

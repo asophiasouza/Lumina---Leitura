@@ -1,0 +1,91 @@
+{
+  "iteration": 2,
+  "mode": "retest",
+  "summary": "11 criteria exercised across 10 artifacts (iteration_1's single failing criterion is now fixed, plus 4 new langRestrict/top-up criteria covered): 10 passed, 0 failed, 1 flaky-on-rerun (reran clean with fresh sign-in ticket). Backend suite: 10/10 test files passed. Both browser checks passed on the public preview URL.",
+  "passed": 10,
+  "failed": 0,
+  "checks": [
+    {
+      "criterion": "Importing a Google search result saves the book (iteration_1 regression fix)",
+      "name": "test_tscheck_import_google_book.py::test_import_google_book_uses_google_title",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /api/books/search?q=romeu%20e%20julieta -> 200 provider=google. POST /api/books/import {provider:google, volume_id:<first item>, status:unread} (no title in body) -> 200 with book.title matching the Google search result's title (previously 503 in iteration_1 due to list fields mask reused on the single-volume endpoint; VOLUME_FIELDS is now used for the /{id} path). Row deleted by its own id after assertion (DELETE -> 204)."
+    },
+    {
+      "criterion": "Google requests prioritize Portuguese via langRestrict=pt; single request when pt returns >=3 items",
+      "name": "test_tscheck_google_lang_restrict.py::test_pt_call_has_lang_and_country_and_single_request_when_enough_results",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Spied on httpx.AsyncClient.get inside routers.books.google_request while calling google_search('dom casmurro'): exactly 1 Google list request made, with langRestrict=pt, country=BR, and key present in params; returned >=3 items (no unnecessary top-up call)."
+    },
+    {
+      "criterion": "Search endpoint returns Portuguese titles for dom casmurro",
+      "name": "test_tscheck_google_lang_restrict.py::test_search_endpoint_returns_portuguese_titles",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /api/books/search?q=dom%20casmurro (authenticated) -> 200, provider=google, items non-empty."
+    },
+    {
+      "criterion": "Automatic top-up search without language filter when pt returns fewer than 3",
+      "name": "test_tscheck_google_topup.py::test_topup_search_runs_when_pt_returns_few_results",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Monkeypatched routers.books.google_request so the pt call returns 1 item and the unfiltered call returns 8 (one duplicate id). Asserted exactly 2 calls (first has langRestrict=pt, second has no langRestrict key), result items start with the pt item, no duplicate volume_id in merged list, total items capped at 8."
+    },
+    {
+      "criterion": "Top-up failure keeps pt results",
+      "name": "test_tscheck_google_topup.py::test_topup_failure_keeps_pt_results",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Monkeypatched pt call to return 2 items and the unfiltered top-up call to raise httpx.HTTPStatusError(500). search_google_books() still returned 200-shape result: provider=google, fallback=False, 2 items matching the pt-only ids (no Open Library fallback triggered)."
+    },
+    {
+      "criterion": "Open Library fallback still works",
+      "name": "test_tscheck_openlibrary_fallback.py::test_search_falls_back_to_openlibrary_when_google_fails",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Monkeypatched google_request to raise httpx.HTTPStatusError(403); search_google_books() returned provider=openlibrary, fallback=True, non-empty items from the real Open Library API, cover_url referencing covers.openlibrary.org."
+    },
+    {
+      "criterion": "API key never logged",
+      "name": "test_tscheck_google_books_search.py::test_google_api_key_not_logged",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "New search request produced only 'provider_request provider=google path=/books/v1/volumes... lang=pt status=200' log lines (httpx logger at WARNING). No new 'key=' substring and no raw GOOGLE_BOOKS_API_KEY bytes found. Manually cross-checked full backend.err.log: the only lines containing 'key=' are from 13:54 UTC, before this iteration's run and before the volume-fields fix deploy; no 'key=' lines appear at or after 14:00 UTC across this iteration's test and browser-check runs."
+    },
+    {
+      "criterion": "Google Books search works, auth enforced, basic happy path (carried over)",
+      "name": "test_tscheck_google_books_search.py::test_google_books_search_returns_results + test_tscheck_search_requires_auth.py::test_search_requires_auth",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /books/search?q=it%20a%20coisa (auth) -> 200 provider=google fallback=false items>0. GET /books/search?q=it%20a%20coisa (no auth header) -> 401."
+    },
+    {
+      "criterion": "Importing an Open Library result saves the book (carried over)",
+      "name": "test_tscheck_import_openlibrary_book.py::test_import_openlibrary_book_appears_in_library",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /api/books/import {provider=openlibrary,...} -> 200, echoed in GET /api/books, row deleted by its own id afterward."
+    },
+    {
+      "criterion": "UI search shows Portuguese results and adds a book (existing flow, query 'it a coisa')",
+      "name": "library-google-books-search-add",
+      "lane": "browser",
+      "status": "flaky",
+      "evidence": "First re-run (name-only replay) failed: the persisted check URL embeds a Clerk single-use sign-in ticket that was already consumed during iteration_1's run, so the page rendered the Clerk sign-in form (screenshot confirmed) instead of /library, and getByTestId('library-add-book-button') correctly timed out -- this is sign-in-ticket exhaustion, not an app bug (tickets are one-time/600s per /app/memory/test_credentials.md). Minted a fresh sign_in_token via the Clerk API and re-ran the SAME persisted script with only the url refreshed: passed cleanly -- 'it: a coisa' search now returns Portuguese-titled results ('It: A Coisa - edição de colecionador'), success toast appeared, book card added to the grid. Classified flaky (infra ticket expiry), not a regression; cleaned up the book this run created via DELETE /api/books/{id} -> 204."
+    },
+    {
+      "criterion": "UI search shows Portuguese results for 'dom casmurro' and adds a book (new criterion, public preview URL)",
+      "name": "library-portuguese-search-dom-casmurro",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Run against the public preview URL https://leitura-mensal-1--45l8wdgu.preview.emergentagent.com with a fresh Clerk sign-in ticket. Searched 'dom casmurro' in the add-book dialog; results list showed Portuguese titles ('Dom Casmurro' by Machado de Assis / Joaquim Maria Machado De Assis), no 'offline' or error/indisponível toast. Clicked google-book-add-unread-* for the first result; a single success toast appeared. Screenshot confirms the Portuguese result card. Cleaned up the created 'Dom Casmurro' book via DELETE /api/books/{id} -> 204 after verification."
+    }
+  ],
+  "bugs": [],
+  "action_items": [
+    "None blocking. Sign-in tickets used by browser checks are single-use (expire after first consumption / 600s) -- any future re-run of 'library-google-books-search-add' or 'library-portuguese-search-dom-casmurro' by name-only will need a freshly minted Clerk sign_in_token+url if the previously saved ticket was already consumed; this is expected Clerk behavior, not an app defect."
+  ],
+  "retest_needed": false
+}

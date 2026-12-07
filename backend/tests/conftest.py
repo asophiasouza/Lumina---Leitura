@@ -10,6 +10,9 @@ import os
 import httpx
 import pytest
 import pytest_asyncio
+from dotenv import load_dotenv
+
+load_dotenv(os.path.join(os.path.dirname(os.path.dirname(__file__)), ".env"))
 
 BACKEND_URL = os.environ.get("BACKEND_URL", "http://localhost:8001")
 API_URL = f"{BACKEND_URL}/api"
@@ -45,3 +48,38 @@ async def aclient():
 
 
 # --- app-specific fixtures below this line ---
+
+CLERK_SECRET_KEY = os.environ.get("CLERK_SECRET_KEY", "")
+CLERK_TEST_USER_ID = "user_3N9HcfBFcYRCtG5fJuQPSyZwzLD"
+
+
+def _clerk_jwt() -> str:
+    """Mint a fresh short-lived session JWT for the briefing's Clerk test user.
+
+    Tokens expire ~60s after issuance, so this is called per-test (not session-scoped).
+    """
+    headers = {
+        "Authorization": f"Bearer {CLERK_SECRET_KEY}",
+        "Content-Type": "application/json",
+        "User-Agent": "tscheck-backend-tests/1.0",
+    }
+    with httpx.Client(timeout=15.0) as c:
+        sess = c.post("https://api.clerk.com/v1/sessions", headers=headers, json={"user_id": CLERK_TEST_USER_ID})
+        sess.raise_for_status()
+        sess_id = sess.json()["id"]
+        tok = c.post(f"https://api.clerk.com/v1/sessions/{sess_id}/tokens", headers=headers, json={})
+        tok.raise_for_status()
+        return tok.json()["jwt"]
+
+
+@pytest.fixture
+def auth_headers() -> dict:
+    """Authorization header for the seeded Clerk test user (fresh JWT per test)."""
+    return {"Authorization": f"Bearer {_clerk_jwt()}"}
+
+
+@pytest.fixture
+def auth_client(auth_headers):
+    """httpx client rooted at /api, pre-authenticated as the Clerk test user."""
+    with httpx.Client(base_url=API_URL, timeout=30.0, headers=auth_headers) as c:
+        yield c

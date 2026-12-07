@@ -45,6 +45,7 @@ class Book(BookBase):
 
 
 class GoogleBookResult(BaseModel):
+    provider: Literal["google", "openlibrary", "saved"] = "google"
     volume_id: str
     title: str
     author: str
@@ -58,12 +59,19 @@ class GoogleBookResult(BaseModel):
 class GoogleBooksSearchResponse(BaseModel):
     items: list[GoogleBookResult]
     total_items: int
+    provider: Literal["google", "openlibrary", "saved"] = "google"
     fallback: bool = False
 
 
 class GoogleBookImport(BaseModel):
     volume_id: str = Field(min_length=1, max_length=100)
     status: BookStatus = "unread"
+    provider: Literal["google", "openlibrary"] = "google"
+    title: str | None = Field(default=None, max_length=180)
+    author: str | None = Field(default=None, max_length=180)
+    cover_url: str | None = None
+    pages: int = Field(default=0, ge=0, le=100000)
+    genre: str = Field(default="Ficção", max_length=80)
 
 
 class ProgressUpdate(BaseModel):

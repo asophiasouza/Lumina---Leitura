@@ -26,6 +26,7 @@ export interface BookDraft {
 }
 
 export interface GoogleBookResult {
+  provider: "google" | "openlibrary" | "saved";
   volume_id: string;
   title: string;
   author: string;
@@ -39,6 +40,7 @@ export interface GoogleBookResult {
 export interface GoogleBooksSearchResponse {
   items: GoogleBookResult[];
   total_items: number;
+  provider: "google" | "openlibrary" | "saved";
   fallback: boolean;
 }
 

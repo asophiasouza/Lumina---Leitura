@@ -1,0 +1,70 @@
+{
+  "iteration": 1,
+  "summary": "7 criteria exercised: 5 passed, 1 failed (real bug), 1 passed via browser check. Backend suite: 5/6 test files passed.",
+  "passed": 6,
+  "failed": 1,
+  "checks": [
+    {
+      "criterion": "Google Books search works (user reported offline, 403 unknownLocation)",
+      "name": "test_tscheck_google_books_search.py::test_google_books_search_returns_results",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /api/books/search?q=it%20a%20coisa (authenticated) -> 200, provider=google, fallback=false, 8 items, first item title='The World of IT' author='Alyse Wax'. Confirms country=BR fix resolved the 403 unknownLocation outage."
+    },
+    {
+      "criterion": "Google API key sent correctly; never logged",
+      "name": "test_tscheck_google_books_search.py::test_google_api_key_not_logged",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "New request to /books/search produced only 'provider_request provider=google path=/books/v1/volumes status=200' in backend.err.log (httpx logger suppressed to WARNING). Confirmed manually: log lines from BEFORE the fix (13:54, pre-deploy) contained key= in the raw httpx URL; log lines from the live run (14:08 onward) do not. No key= substring and no raw GOOGLE_BOOKS_API_KEY value found in log bytes written during the test."
+    },
+    {
+      "criterion": "Open Library automatic fallback when Google fails",
+      "name": "test_tscheck_openlibrary_fallback.py::test_search_falls_back_to_openlibrary_when_google_fails",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "Per the briefing's own suggested approach, monkeypatched routers.books.google_request to raise httpx.HTTPStatusError and called search_google_books(q='harry potter', ...) directly (not the DB, not the full app/TestClient). Hit the REAL Open Library API for the fallback leg: result.provider='openlibrary', fallback=True, items non-empty with title/author, cover_url referencing covers.openlibrary.org."
+    },
+    {
+      "criterion": "Importing an Open Library result saves the book",
+      "name": "test_tscheck_import_openlibrary_book.py::test_import_openlibrary_book_appears_in_library",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "POST /api/books/import {provider=openlibrary, volume_id=/works/OL...W, title=tscheck-ol-import-<ts>, pages=210, status=unread} -> 200, title/author/status echoed. GET /api/books shows the new id in the list. Row deleted by its own id after assertion (DELETE /api/books/{id} -> 204)."
+    },
+    {
+      "criterion": "Importing a Google result saves the book",
+      "name": "test_tscheck_import_google_book.py::test_import_google_book_uses_google_title",
+      "lane": "backend",
+      "status": "failed",
+      "evidence": "GET /api/books/search?q=romeu%20e%20julieta -> 200 provider=google, first item volume_id='...'. POST /api/books/import {provider=google, volume_id, status=unread} -> 503 {\"detail\":\"Os provedores de livros estão temporariamente indisponíveis\"}. Backend log shows the root cause: the single-volume lookup GET https://www.googleapis.com/books/v1/volumes/{id} is called with the SAME `fields=items(id,volumeInfo(...))` mask used for the LIST/search endpoint; Google's single-volume response has no top-level `items` field, so Google returns 400, routers.books.google_request raises HTTPStatusError, import_google_book has no cached fallback (payload.title is None) and returns 503. Confirmed reproducible on 2 separate runs (not flaky)."
+    },
+    {
+      "criterion": "UI search flow in Library add-book dialog",
+      "name": "library-google-books-search-add",
+      "lane": "browser",
+      "status": "passed",
+      "evidence": "Signed in via Clerk sign-in ticket on the public preview URL, opened /library, clicked library-add-book-button, typed 'it a coisa' into google-books-search-input, clicked google-books-search-submit, saw google-books-results entries (The World of IT, Danse Macabre, ...), confirmed zero 'offline' toast. Clicked the first google-book-add-unread-* ('Quero ler'); success toast 'Livro salvo na sua estante' appeared and a new book card rendered in the library grid (titles count went from '1 título' to '2 títulos'). Screenshots captured."
+    },
+    {
+      "criterion": "Auth still enforced",
+      "name": "test_tscheck_search_requires_auth.py::test_search_requires_auth",
+      "lane": "backend",
+      "status": "passed",
+      "evidence": "GET /api/books/search?q=it%20a%20coisa with no Authorization header -> 401."
+    }
+  ],
+  "bugs": [
+    {
+      "severity": "high",
+      "criterion": "Importing a Google result saves the book",
+      "description": "POST /api/books/import with provider='google' fails with 503 for any real search result because the single-volume Google API call (GET /volumes/{id}) reuses the list-endpoint `fields` mask (`items(id,volumeInfo(...))`), which Google rejects with 400 on the single-volume shape (no top-level `items`). The import endpoint has no title fallback for a first-time import (payload.title is None), so the user-facing result is a 503 'provedores indisponíveis' error — the user cannot actually import a book found via the just-fixed Google search, which undermines the customer_case fix.",
+      "evidence": "curl-equivalent via pytest: search returns provider=google items; import of first item's volume_id -> 503 {\"detail\":\"Os provedores de livros estão temporariamente indisponíveis\"}. backend.err.log: 'provider_request provider=google path=/books/v1/volumes status=400' immediately followed by 'provider_failed provider=google error=HTTPStatusError' for the /{volume_id} call pattern, right after a successful status=200 search call for the same query.",
+      "location": "backend/routers/books.py: google_request() fields param applied universally; import_google_book() calling google_request(f\"/{payload.volume_id}\")"
+    }
+  ],
+  "action_items": [
+    "Fix backend/routers/books.py so the single-volume google_request call (used by import_google_book) either omits the `fields` mask or uses the correct single-volume field paths (e.g. `volumeInfo(title,authors,...)` without the `items(...)` wrapper), so importing a Google search result no longer 503s."
+  ],
+  "retest_needed": true
+}
