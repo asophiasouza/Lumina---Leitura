@@ -88,3 +88,4 @@ android-sdk/
 **/.emergent/recordings/
 backend/.env
 frontend/.env
+.env
