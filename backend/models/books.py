@@ -1,0 +1,70 @@
+from datetime import datetime, timezone
+from typing import Literal
+import uuid
+
+from pydantic import BaseModel, Field, field_validator
+
+BookStatus = Literal["unread", "reading", "finished"]
+
+
+class BookBase(BaseModel):
+    title: str = Field(min_length=1, max_length=180)
+    author: str = Field(min_length=1, max_length=180)
+    cover_url: str | None = None
+    pages: int = Field(default=0, ge=0, le=100000)
+    genre: str = Field(default="Ficção", max_length=80)
+    status: BookStatus = "unread"
+    current_page: int = Field(default=0, ge=0)
+
+    @field_validator("current_page")
+    @classmethod
+    def page_cannot_be_negative(cls, value: int) -> int:
+        return max(0, value)
+
+
+class BookCreate(BookBase):
+    pass
+
+
+class BookUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=180)
+    author: str | None = Field(default=None, min_length=1, max_length=180)
+    cover_url: str | None = None
+    pages: int | None = Field(default=None, ge=0, le=100000)
+    genre: str | None = Field(default=None, max_length=80)
+    status: BookStatus | None = None
+    current_page: int | None = Field(default=None, ge=0)
+
+
+class Book(BookBase):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    progress: float = 0
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class GoogleBookResult(BaseModel):
+    volume_id: str
+    title: str
+    author: str
+    cover_url: str | None = None
+    pages: int = 0
+    genre: str = "Ficção"
+    description: str | None = None
+    info_link: str | None = None
+
+
+class GoogleBooksSearchResponse(BaseModel):
+    items: list[GoogleBookResult]
+    total_items: int
+    fallback: bool = False
+
+
+class GoogleBookImport(BaseModel):
+    volume_id: str = Field(min_length=1, max_length=100)
+    status: BookStatus = "unread"
+
+
+class ProgressUpdate(BaseModel):
+    current_page: int = Field(ge=0)

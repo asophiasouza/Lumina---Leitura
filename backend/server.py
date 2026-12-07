@@ -11,6 +11,14 @@ from typing import List
 import uuid
 from datetime import datetime
 
+try:
+    from backend.clerk_auth import clerk_router
+except ModuleNotFoundError:
+    from clerk_auth import clerk_router
+from routers.books import router as books_router
+from routers.quotes import router as quotes_router
+from routers.challenges import router as challenges_router
+
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -63,7 +71,12 @@ async def get_status_checks():
     status_checks = await db.status_checks.find().to_list(1000)
     return [StatusCheck(**status_check) for status_check in status_checks]
 
-# Include the router in the main app
+api_router.include_router(books_router)
+api_router.include_router(quotes_router)
+api_router.include_router(challenges_router)
+
+# Include Clerk first, and the main API router last so all nested routes are served.
+app.include_router(clerk_router)
 app.include_router(api_router)
 
 app.add_middleware(

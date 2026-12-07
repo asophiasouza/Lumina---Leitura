@@ -1,0 +1,239 @@
+{
+  "project_name": "Lumina Livros / FolhaViva - Web App de Organização e Desafios de Leitura",
+  "design_philosophy": "Editorial Pop & Brazilian Papercraft: fusion of classic literary salon warmth, modern risograph vibrancy, and precise reader utilities. Vivid, joyful, and tactile instead of generic SaaS blue or boring monochrome.",
+  "context_type": "hybrid_fullstack_app",
+  "theme_strategy": {
+    "default_mode": "light",
+    "support_dark_mode": true,
+    "light_palette_mood": "Warm cream paper with risograph punch (sunflower yellow, terracotta clay, electric lavender, mint leaf, and deep indigo ink)",
+    "dark_palette_mood": "Midnight bibliotheca (velvety deep obsidian ink with neon amber, luminous lilac, and jade glowing accents)"
+  },
+  "typography": {
+    "headline_font": "Playfair Display, Georgia, serif",
+    "subheading_font": "Outfit, Manrope, sans-serif",
+    "body_font": "Geist Variable, IBM Plex Sans, sans-serif",
+    "monospace_quote_accent": "JetBrains Mono, Geist Mono, monospace",
+    "typesetting_rules": {
+      "hero_title": "text-4xl sm:text-5xl lg:text-6xl font-serif font-black tracking-tight leading-tight",
+      "section_title": "text-2xl sm:text-3xl lg:text-4xl font-serif font-bold tracking-tight",
+      "widget_title": "text-lg sm:text-xl font-sans font-bold tracking-normal",
+      "labels_overlines": "text-xs font-mono uppercase tracking-[0.2em] font-semibold",
+      "quote_text": "font-serif italic text-lg sm:text-xl leading-relaxed text-foreground/90",
+      "body_text": "text-sm sm:text-base leading-relaxed text-muted-foreground"
+    }
+  },
+  "colors": {
+    "brand_archetype": "Risograph Literary Pop (Editorial & Vibrant)",
+    "tokens": {
+      "papel_base": "oklch(0.985 0.015 85)",
+      "ink_dark": "oklch(0.18 0.035 270)",
+      "coral_terracotta": "oklch(0.68 0.19 35)",
+      "sol_marigold": "oklch(0.82 0.17 80)",
+      "lavanda_eletrica": "oklch(0.72 0.16 300)",
+      "menta_fresca": "oklch(0.78 0.14 165)",
+      "azul_oceano": "oklch(0.62 0.18 245)",
+      "creme_suave": "oklch(0.95 0.02 85)",
+      "borda_tintada": "oklch(0.88 0.03 85)"
+    },
+    "status_colors": {
+      "unread": {
+        "badge_bg": "bg-amber-100 dark:bg-amber-950/60",
+        "badge_text": "text-amber-900 dark:text-amber-300",
+        "border": "border-amber-300/70 dark:border-amber-700/60",
+        "label": "Não Lido / Quero Ler",
+        "tag": "unread"
+      },
+      "reading": {
+        "badge_bg": "bg-violet-100 dark:bg-violet-950/60",
+        "badge_text": "text-violet-900 dark:text-violet-300",
+        "border": "border-violet-300/70 dark:border-violet-700/60",
+        "label": "Lendo Agora",
+        "tag": "reading"
+      },
+      "finished": {
+        "badge_bg": "bg-emerald-100 dark:bg-emerald-950/60",
+        "badge_text": "text-emerald-900 dark:text-emerald-300",
+        "border": "border-emerald-300/70 dark:border-emerald-700/60",
+        "label": "Concluído",
+        "tag": "finished"
+      }
+    },
+    "theme_challenge_colors": {
+      "latino_american": {
+        "accent": "#E05A47",
+        "gradient": "from-amber-500/20 via-orange-500/20 to-rose-500/20",
+        "pill": "bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-300 dark:border-orange-700"
+      },
+      "terror_horror": {
+        "accent": "#6C3CE9",
+        "gradient": "from-purple-900/30 via-slate-900/30 to-rose-950/30",
+        "pill": "bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-300 dark:border-purple-700"
+      },
+      "sci_fi": {
+        "accent": "#0D9488",
+        "gradient": "from-teal-500/20 via-cyan-500/20 to-blue-500/20",
+        "pill": "bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-300 dark:border-teal-700"
+      }
+    }
+  },
+  "layout_and_grids": {
+    "navigation": {
+      "style": "Crystal Glass Floating Header with 1px border and brand pill badge",
+      "classes": "sticky top-0 z-50 backdrop-blur-xl bg-background/85 border-b border-border/80 px-4 sm:px-8 py-3.5",
+      "elements": [
+        "Brand Logo 'Lumina' with colorful open-book glyph",
+        "Desktop Links: Dashboard, Minha Estante, Desafios Mensais, Citações",
+        "Quick Action Button: '+ Adicionar Livro' (opens Google Books search dialog)",
+        "User Profile Avatar / Auth Status dropdown",
+        "Dark / Light theme toggle with sun/moon microinteraction",
+        "Mobile bottom tab bar for thumb-zone ergonomics"
+      ]
+    },
+    "dashboard_grid": {
+      "strategy": "Tetris & Bento Hybrid (Mode A)",
+      "desktop": "grid grid-cols-1 md:grid-cols-12 gap-6 p-4 sm:p-8 max-w-7xl mx-auto",
+      "slots": {
+        "hero_reading": "col-span-12 lg:col-span-7 row-span-2 (Livro em Destaque no Momento com barra de progresso viva e update rápido de páginas)",
+        "monthly_challenge_card": "col-span-12 lg:col-span-5 (Desafio do Mês com meta de páginas e badge temático Latino-Americano ou Terror)",
+        "quick_stats_shelf": "col-span-12 lg:col-span-5 grid grid-cols-3 gap-3 (Não Lidos, Lendo, Concluídos)",
+        "quote_of_the_day": "col-span-12 lg:col-span-8 (Citação em destaque com tipografia editorial e botão 'Compartilhar')",
+        "instagram_share_banner": "col-span-12 lg:col-span-4 (Gerador de Card para Stories/Instagram)"
+      }
+    },
+    "library_grid": {
+      "desktop": "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6",
+      "view_modes": ["Capa Visual (Grid)", "Lista Editorial com Progresso", "Prateleira por Status (Kanban/Abas)"]
+    }
+  },
+  "image_urls": {
+    "hero_book_stack": {
+      "url": "https://images.unsplash.com/photo-1550399105-c4db5fb85c18?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NjZ8MHwxfHNlYXJjaHwxfHxjb2xvcmZ1bCUyMGJvb2tzJTIwc3RhY2slMjBsaWJyYXJ5JTIwcmVhZGluZ3xlbnwwfHx8fDE3OTY2NTA1NTJ8MA&ixlib=rb-4.1.0&q=85",
+      "category": "Hero and Shelf banner",
+      "description": "Lote vibrante de livros com lombadas e capas coloridas para o cabeçalho e landing visual",
+      "placement": "Dashboard welcome header and empty state hero"
+    },
+    "cozy_reading_session": {
+      "url": "https://images.unsplash.com/photo-1600818797017-d6e5027210bb?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxOTJ8MHwxfHNlYXJjaHwyfHxyZWFkZXIlMjBjb3p5JTIwYm9vayUyMGNvZmZlZSUyMGFlc3RoZXRpY3xlbnwwfHx8fDE3OTY2NTA1NjB8MA&ixlib=rb-4.1.0&q=85",
+      "category": "Cozy reader moments & Quotes background",
+      "description": "Xícara de café sobre livro aberto com estética limpa e acolhedora",
+      "placement": "Quotes view or Instagram share card background pattern"
+    },
+    "book_shelf_ambient": {
+      "url": "https://images.unsplash.com/photo-1495446815901-a7297e633e8d?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NjZ8MHwxfHNlYXJjaHwyfHxjb2xvcmZ1bCUyMGJvb2tzJTIwc3RhY2slMjBsaWJyYXJ5JTIwcmVhZGluZ3xlbnwwfHx8fDE3OTY2NTA1NTJ8MA&ixlib=rb-4.1.0&q=85",
+      "category": "Shelf texture",
+      "description": "Livros dispostos com capas e texturas clássicas em mesa iluminada",
+      "placement": "Estante / Biblioteca vazia ou cartão de desafio"
+    },
+    "latino_american_theme_art": {
+      "url": "https://images.unsplash.com/photo-1793916690359-778f82789125?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NzF8MHwxfHNlYXJjaHwzfHxsYXRpbiUyMGFtZXJpY2FuJTIwYm9vayUyMGNvdmVyJTIwbGl0ZXJhdHVyZXxlbnwwfHx8fDE3OTY2NTA1NjR8MA&ixlib=rb-4.1.0&q=85",
+      "category": "Desafio do Mês: Literatura Latino-Americana",
+      "description": "Textura artística com tons terracota e azul-turquesa representando a rica arte latino-americana",
+      "placement": "Card do Desafio Mensal Latino-Americano"
+    }
+  },
+  "key_features_and_components": {
+    "auth_experience": {
+      "strategy": "Dual mode - instant guest/demo mode or real email/password signup and login",
+      "components": [
+        "Modal dialog or dedicated screen with tabs: 'Entrar' and 'Criar Conta'",
+        "Guest mode badge allowing direct usage without friction, storing in localStorage/backend",
+        "Interactive test id: data-testid='auth-login-button', data-testid='auth-guest-button'"
+      ]
+    },
+    "google_books_integration": {
+      "strategy": "Integrated search drawer or dialog with live debounce querying https://www.googleapis.com/books/v1/volumes?q={query}&maxResults=8",
+      "fallback": "Manual book entry form with all required fields (title, author, cover URL, pages, genre, status)",
+      "auto_fill_fields": [
+        "title -> volumeInfo.title",
+        "authors -> volumeInfo.authors.join(', ')",
+        "pages -> volumeInfo.pageCount",
+        "cover -> volumeInfo.imageLinks.thumbnail or volumeInfo.imageLinks.small",
+        "genre -> volumeInfo.categories[0] or default 'Ficção'",
+        "description -> volumeInfo.description"
+      ],
+      "actions": [
+        "Add directly to 'Quero Ler' (unread)",
+        "Add directly to 'Lendo Agora' (reading)",
+        "Add directly to 'Concluídos' (finished)"
+      ]
+    },
+    "reading_progress_tracker": {
+      "features": [
+        "Current page input and slider with visual percentage calculation: ((currentPage / totalPages) * 100)%",
+        "Quick update step buttons: +5, +10, +25 páginas",
+        "Reading log / sessions: date, pages read, session duration or notes",
+        "Celebration animation when reaching 100% with badge unlock"
+      ]
+    },
+    "monthly_challenge_system": {
+      "architecture": {
+        "current_month_theme": "Literatura Latino-Americana (Ex: Gabriel García Márquez, Machado de Assis, Isabel Allende)",
+        "alternative_theme": "Especial de Terror & Mistério (Ex: Stephen King, Edgar Allan Poe, Shirley Jackson)",
+        "target_metric": "Meta por Páginas (ex: 800 páginas no mês)",
+        "progress_sync": "Páginas lidas em livros vinculados ao desafio no mês corrente somam automaticamente na barra da meta",
+        "theme_selector": "Permite alternar ou criar novos desafios temáticos personalizados (nome, páginas alvo, mês/ano, cor de acento)"
+      }
+    },
+    "book_quotes_journal": {
+      "features": [
+        "Citações organizadas por livro com número da página",
+        "Tags de humor/reflexão (ex: #filosófico, #marcante, #poético)",
+        "Favoritar citações",
+        "Filtro rápido por livro ou busca por termo"
+      ]
+    },
+    "instagram_share_ready_surface": {
+      "concept": "Visual Story Card Generator (Sem dependência de API fechada do Instagram)",
+      "functionality": [
+        "Gera um cartão com proporção 9:16 (Stories) ou 1:1 (Post/Feed) renderizado em HTML/Canvas de alta fidelidade",
+        "Contém: Capa do livro, barra de progresso estilizada, citação favorita, selo do desafio mensal e nome do leitor",
+        "Ações disponíveis: 'Copiar Imagem', 'Baixar Card (.png)', 'Copiar Texto para Legenda com Hashtags (#LuminaLivros #LeituraDoMomento #Bookstagram)' e botão 'Abrir Instagram'",
+        "Garante utilidade 100% imediata e elegante no primeiro release"
+      ]
+    }
+  },
+  "component_hierarchy": {
+    "src/components/layout/Navbar.jsx": "Floating glass navbar with nav links, search shortcut, and user badge",
+    "src/components/books/BookCard.jsx": "Color-rich book card with dynamic status badge, cover fallback with gradient, and reading progress bar",
+    "src/components/books/BookDetailModal.jsx": "Comprehensive modal/sheet with full tabs: Progresso, Citações, Detalhes e Ações",
+    "src/components/books/GoogleBooksSearchDialog.jsx": "Live lookup modal with cover previews, 1-click shelf addition, and manual mode trigger",
+    "src/components/books/BookFormModal.jsx": "Manual creation/editing form with title, author, pages, cover url, genre, status",
+    "src/components/challenges/MonthlyChallengeWidget.jsx": "Page-based target widget with thematic badges (Latino-Americano / Terror) and celebration states",
+    "src/components/quotes/QuoteCard.jsx": "Editorial quote card with copy, book attribution, page tag, and direct share to stories button",
+    "src/components/sharing/InstagramStoryCardModal.jsx": "Interactive 9:16 card preview with theme toggles, download PNG, copy caption and direct Instagram entry",
+    "src/pages/Dashboard.jsx": "Dynamic high-impact reader dashboard (Tetris Grid) with hero book, stats, challenge and recent quotes",
+    "src/pages/Library.jsx": "Filterable shelf with tabs [Todos, Não Lidos, Lendo, Concluídos], genre pills, and search filter",
+    "src/pages/Challenges.jsx": "Monthly challenges page with current target, history, and theme switcher",
+    "src/pages/Quotes.jsx": "Reader quote notebook with search, favorite toggles, and creation modal",
+    "src/pages/AuthModal.jsx": "Polished login/signup with demo reader option"
+  },
+  "interactive_testing_attributes": {
+    "nav_dashboard": "data-testid='nav-dashboard-link'",
+    "nav_library": "data-testid='nav-library-link'",
+    "nav_challenges": "data-testid='nav-challenges-link'",
+    "nav_quotes": "data-testid='nav-quotes-link'",
+    "nav_add_book_btn": "data-testid='nav-add-book-button'",
+    "search_google_input": "data-testid='google-books-search-input'",
+    "search_google_submit": "data-testid='google-books-search-submit'",
+    "add_book_submit": "data-testid='book-form-submit-button'",
+    "update_progress_btn": "data-testid='book-update-progress-button'",
+    "quick_page_add_btn": "data-testid='quick-page-add-button'",
+    "filter_status_unread": "data-testid='filter-status-unread'",
+    "filter_status_reading": "data-testid='filter-status-reading'",
+    "filter_status_finished": "data-testid='filter-status-finished'",
+    "add_quote_btn": "data-testid='add-quote-button'",
+    "share_instagram_btn": "data-testid='share-instagram-story-button'",
+    "download_story_card_btn": "data-testid='download-story-card-button'",
+    "switch_challenge_theme_btn": "data-testid='switch-challenge-theme-button'"
+  },
+  "general_ui_ux_design_guidelines": [
+    "Never use generic flat gray backgrounds. Use warm tinted whites (#FDFBF7 / oklch 0.985 0.015 85) in light mode and rich indigo obsidian in dark mode.",
+    "Every book status must have its own signature color palette: Unread = warm Marigold Amber, Reading = Electric Lavender/Violet, Finished = Fresh Mint Jade.",
+    "Do not hide navigation links behind hamburger menus on desktop displays.",
+    "Ensure generous padding (p-6, p-8) around all containers with borders to prevent text collision.",
+    "Interactive elements must have distinct hover, focus, and active micro-states with explicit contrast colors.",
+    "Images must maintain aspect ratios (especially 2:3 for book covers) and provide colored gradient fallbacks with book title when no cover image is returned by Google Books.",
+    "Empty states must be delightful, featuring motivational reading prompts and 1-click sample books instead of bare dead-ends.",
+    "All toasts must use the Sonner library for smooth, accessible feedback."
+  ]
+}
