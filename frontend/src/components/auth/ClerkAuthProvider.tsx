@@ -35,7 +35,7 @@ export default function ClerkAuthProvider({ children }: { children: ReactNode })
     let cancelled = false;
     const load = async (attempt = 0) => {
       try {
-        const response = await fetch("https://onrender.com");
+        const response = await fetch("https://lumina-backend-zaxu.onrender.com/api/clerk/config");
         const data = (await response.json()) as { enabled: boolean; publishable_key: string; proxy_url?: string };
         if (data.enabled) return cancelled || setConfig(data);
       } catch {
