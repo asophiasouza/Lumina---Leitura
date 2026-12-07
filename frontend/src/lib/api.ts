@@ -1,6 +1,6 @@
 // Typed fetch layer over the FastAPI backend. Base is the relative "/api" prefix so the
 // same code works in dev (Vite proxies /api → :8001) and behind a single origin in prod.
-const BASE = "https://onrender.com";
+const BASE = "https://lumina-backend-zaxu.onrender.com/api";
 
 type AuthTokenProvider = () => Promise<string | null>;
 let authTokenProvider: AuthTokenProvider | null = null;
