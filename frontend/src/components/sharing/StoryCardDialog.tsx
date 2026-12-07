@@ -169,13 +169,21 @@ export default function StoryCardDialog({ open, onOpenChange, books, quotes, ini
         backgroundColor: background === "transparent" ? undefined : background === "white" ? "#ffffff" : background === "black" ? "#0d0d0f" : undefined,
         style: { transform: "none", margin: "0" },
       });
-      const anchor = document.createElement("a");
-      anchor.href = dataUrl;
-      anchor.download = "card-lumina.png";
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      toast.success("card-lumina.png salvo", { description: "1080×1920 — pronto para os Stories." });
+            const blob = await (await fetch(dataUrl)).blob();
+      const file = new File([blob], "card-lumina.png", { type: "image/png" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: "Card Lumina" });
+      } else {
+        const blobUrl = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = blobUrl;
+        anchor.download = "card-lumina.png";
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+        toast.success("card-lumina.png salvo", { description: "1080x1920 - pronto para os Stories." });
+      }
     } catch {
       toast.error("Não foi possível gerar a imagem. Tente novamente.");
     } finally {
