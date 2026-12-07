@@ -1,0 +1,6 @@
+# Lumina Supabase configuration
+
+project_id = "tdurfwgewuqlysvjikiw"
+
+[functions.covers]
+verify_jwt = false
