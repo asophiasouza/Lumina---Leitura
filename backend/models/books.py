@@ -5,6 +5,24 @@ import uuid
 from pydantic import BaseModel, Field, field_validator
 
 BookStatus = Literal["unread", "reading", "finished"]
+MAX_COVER_LENGTH = 500_000  # ~375 KB em imagem base64
+
+
+def validate_cover_url(value: str | None) -> str | None:
+    if not value:
+        return None
+    cleaned = value.strip()
+    if not cleaned:
+        return None
+    if cleaned.lower().startswith("http://"):
+        cleaned = f"https://{cleaned[7:]}"
+    elif cleaned.startswith("//"):
+        cleaned = f"https:{cleaned}"
+    if not (cleaned.startswith("https://") or cleaned.startswith("data:image/")):
+        raise ValueError("A capa deve ser uma URL válida ou uma imagem enviada")
+    if len(cleaned) > MAX_COVER_LENGTH:
+        raise ValueError("A imagem da capa é muito grande")
+    return cleaned
 
 
 class BookBase(BaseModel):
@@ -16,6 +34,11 @@ class BookBase(BaseModel):
     status: BookStatus = "unread"
     current_page: int = Field(default=0, ge=0)
     challenge_tags: list[str] = Field(default_factory=list, max_length=20)
+
+    @field_validator("cover_url")
+    @classmethod
+    def check_cover_url(cls, value: str | None) -> str | None:
+        return validate_cover_url(value)
 
     @field_validator("challenge_tags")
     @classmethod
@@ -42,10 +65,16 @@ class BookUpdate(BaseModel):
     current_page: int | None = Field(default=None, ge=0)
     challenge_tags: list[str] | None = Field(default=None, max_length=20)
 
+    @field_validator("cover_url")
+    @classmethod
+    def check_cover_url(cls, value: str | None) -> str | None:
+        return validate_cover_url(value)
+
     @field_validator("challenge_tags")
     @classmethod
     def clean_tags(cls, value: list[str] | None) -> list[str] | None:
         return None if value is None else list(dict.fromkeys(tag.strip()[:80] for tag in value if tag.strip()))
+
 
 class Book(BookBase):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
@@ -83,6 +112,10 @@ class GoogleBookImport(BaseModel):
     cover_url: str | None = None
     pages: int = Field(default=0, ge=0, le=100000)
     genre: str = Field(default="Ficção", max_length=80)
+
+
+class ProgressUpdate(BaseModel):
+    current_page: int = Field(ge=0)
 
 
 class ProgressUpdate(BaseModel):
