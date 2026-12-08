@@ -1,7 +1,11 @@
+import asyncio
 import html
 import logging
 import os
+import re
+import unicodedata
 from datetime import datetime, timezone
+from itertools import zip_longest
 from typing import Any
 import uuid
 
@@ -35,6 +39,68 @@ def clean_description(value: Any) -> str | None:
     return html.unescape(value.replace("<br>", "\n").replace("<br/>", "\n").replace("<br />", "\n"))
 
 
+def ensure_https(url: str | None) -> str | None:
+    if not url:
+        return None
+    cleaned = url.strip()
+    if cleaned.lower().startswith("http://"):
+        return f"https://{cleaned[7:]}"
+    if cleaned.startswith("//"):
+        return f"https:{cleaned}"
+    return cleaned
+
+
+def _normalize_text_key(value: str | None) -> str:
+    if not value:
+        return ""
+    decomposed = unicodedata.normalize("NFKD", value)
+    without_accents = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return re.sub(r"[^a-z0-9]+", " ", without_accents.lower()).strip()
+
+
+def merge_and_interleave(
+    google_items: list[GoogleBookResult],
+    openlibrary_items: list[GoogleBookResult],
+    limit: int = SEARCH_LIMIT,
+) -> list[GoogleBookResult]:
+    merged: list[GoogleBookResult] = []
+    seen_by_key: dict[tuple[str, str], int] = {}
+    seen_ids: set[tuple[str, str]] = set()
+
+    for google_item, ol_item in zip_longest(google_items, openlibrary_items):
+        for item in (google_item, ol_item):
+            if item is None:
+                continue
+
+            normalized_cover = ensure_https(item.cover_url)
+            if normalized_cover != item.cover_url:
+                item = item.model_copy(update={"cover_url": normalized_cover})
+
+            id_key = (item.provider, item.volume_id)
+            if id_key in seen_ids:
+                continue
+            seen_ids.add(id_key)
+
+            title_key = _normalize_text_key(item.title)
+            author_key = _normalize_text_key(item.author)
+            dedup_key = (title_key, author_key) if title_key else id_key
+
+            if dedup_key in seen_by_key:
+                existing_idx = seen_by_key[dedup_key]
+                existing = merged[existing_idx]
+                if not existing.cover_url and item.cover_url:
+                    merged[existing_idx] = existing.model_copy(update={"cover_url": item.cover_url})
+                continue
+
+            seen_by_key[dedup_key] = len(merged)
+            merged.append(item)
+
+            if len(merged) >= limit:
+                return merged
+
+    return merged
+
+
 def normalize_volume(volume: dict[str, Any]) -> GoogleBookResult:
     info = volume.get("volumeInfo", {})
     images = info.get("imageLinks", {})
@@ -44,7 +110,7 @@ def normalize_volume(volume: dict[str, Any]) -> GoogleBookResult:
         volume_id=volume.get("id", str(uuid.uuid4())),
         title=info.get("title") or "Livro sem título",
         author=", ".join(info.get("authors", [])) or "Autor desconhecido",
-        cover_url=cover.replace("http:", "https:") if cover else None,
+        cover_url=ensure_https(cover),
         pages=info.get("pageCount") or 0,
         genre=(info.get("categories") or ["Ficção"])[0],
         description=clean_description(info.get("description")),
@@ -55,12 +121,13 @@ def normalize_volume(volume: dict[str, Any]) -> GoogleBookResult:
 def normalize_openlibrary(doc: dict[str, Any]) -> GoogleBookResult:
     cover_id = doc.get("cover_i")
     subjects = doc.get("subject") or []
+    cover = f"https://covers.openlibrary.org/b/id/{cover_id}-M.jpg" if cover_id else None
     return GoogleBookResult(
         provider="openlibrary",
         volume_id=doc.get("key", str(uuid.uuid4())),
         title=doc.get("title") or "Livro sem título",
         author=", ".join(doc.get("author_name", [])) or "Autor desconhecido",
-        cover_url=f"https://covers.openlibrary.org/b/id/{cover_id}-M.jpg" if cover_id else None,
+        cover_url=ensure_https(cover),
         pages=int(doc.get("number_of_pages_median") or 0),
         genre=subjects[0] if subjects else "Ficção",
         description=clean_description(doc.get("description")),
@@ -126,6 +193,13 @@ async def openlibrary_request(query: str) -> dict[str, Any]:
         return response.json()
 
 
+async def openlibrary_search(query: str) -> tuple[list[GoogleBookResult], int]:
+    result = await openlibrary_request(query)
+    items = [normalize_openlibrary(item) for item in result.get("docs", [])]
+    total = int(result.get("numFound") or len(items))
+    return items, total
+
+
 def book_from_doc(doc: dict[str, Any]) -> Book:
     doc.pop("_id", None)
     if isinstance(doc.get("created_at"), datetime) and doc["created_at"].tzinfo is None:
@@ -149,28 +223,78 @@ def with_progress(data: dict[str, Any]) -> dict[str, Any]:
 
 @router.get("/search", response_model=GoogleBooksSearchResponse)
 async def search_google_books(q: str = Query(min_length=2, max_length=120), user: dict = Depends(require_user)):
-    try:
-        items, total = await google_search(q)
-        return GoogleBooksSearchResponse(items=items, total_items=total, provider="google")
-    except (httpx.HTTPError, ValueError):
-        logger.warning("provider_fallback from=google to=openlibrary")
-        try:
-            result = await openlibrary_request(q)
-            items = [normalize_openlibrary(item) for item in result.get("docs", [])]
-            return GoogleBooksSearchResponse(items=items, total_items=result.get("numFound", len(items)), provider="openlibrary", fallback=True)
-        except (httpx.HTTPError, ValueError) as exc:
-            logger.warning("provider_failed provider=openlibrary error=%s", type(exc).__name__)
-            # A provider outage still leaves the user's own saved shelf useful.
-            rows = await db.books.find({"user_id": user["user_id"]}, {"_id": 0}).sort("updated_at", -1).limit(8).to_list(8)
-            saved_items = [GoogleBookResult(provider="saved", volume_id=row["id"], title=row["title"], author=row["author"], cover_url=row.get("cover_url"), pages=row.get("pages", 0), genre=row.get("genre", "Ficção")) for row in rows]
-            return GoogleBooksSearchResponse(items=saved_items, total_items=len(saved_items), provider="saved", fallback=True)
+    google_result, ol_result = await asyncio.gather(
+        google_search(q),
+        openlibrary_search(q),
+        return_exceptions=True,
+    )
+
+    google_items: list[GoogleBookResult] = []
+    google_total = 0
+    google_ok = False
+    if isinstance(google_result, BaseException):
+        if not isinstance(google_result, Exception):
+            raise google_result
+        if not isinstance(google_result, (httpx.HTTPError, ValueError)):
+            logger.warning("provider_failed provider=google error=%s", type(google_result).__name__)
+    else:
+        google_items, google_total = google_result
+        google_ok = True
+
+    ol_items: list[GoogleBookResult] = []
+    ol_total = 0
+    ol_ok = False
+    if isinstance(ol_result, BaseException):
+        if not isinstance(ol_result, Exception):
+            raise ol_result
+        logger.warning("provider_failed provider=openlibrary error=%s", type(ol_result).__name__)
+    else:
+        ol_items, ol_total = ol_result
+        ol_ok = True
+
+    if not google_ok and not ol_ok:
+        # A provider outage still leaves the user's own saved shelf useful.
+        rows = await db.books.find({"user_id": user["user_id"]}, {"_id": 0}).sort("updated_at", -1).limit(8).to_list(8)
+        saved_items = [
+            GoogleBookResult(
+                provider="saved",
+                volume_id=row["id"],
+                title=row["title"],
+                author=row["author"],
+                cover_url=ensure_https(row.get("cover_url")),
+                pages=row.get("pages", 0),
+                genre=row.get("genre", "Ficção"),
+            )
+            for row in rows
+        ]
+        return GoogleBooksSearchResponse(items=saved_items, total_items=len(saved_items), provider="saved", fallback=True)
+
+    items = merge_and_interleave(google_items, ol_items, limit=SEARCH_LIMIT)
+    total_items = max(google_total + ol_total, len(items))
+
+    if google_ok:
+        provider = "google"
+        fallback = False
+    else:
+        provider = "openlibrary"
+        fallback = True
+
+    return GoogleBooksSearchResponse(items=items, total_items=total_items, provider=provider, fallback=fallback)
 
 
 @router.post("/import", response_model=Book)
 async def import_google_book(payload: GoogleBookImport, user: dict = Depends(require_user)):
     found: GoogleBookResult
     if payload.provider == "openlibrary":
-        found = GoogleBookResult(provider="openlibrary", volume_id=payload.volume_id, title=payload.title or "Livro sem título", author=payload.author or "Autor desconhecido", cover_url=payload.cover_url, pages=payload.pages, genre=payload.genre)
+        found = GoogleBookResult(
+            provider="openlibrary",
+            volume_id=payload.volume_id,
+            title=payload.title or "Livro sem título",
+            author=payload.author or "Autor desconhecido",
+            cover_url=ensure_https(payload.cover_url),
+            pages=payload.pages,
+            genre=payload.genre,
+        )
     else:
         try:
             result = await google_request(f"/{payload.volume_id}")
@@ -181,7 +305,15 @@ async def import_google_book(payload: GoogleBookImport, user: dict = Depends(req
                 if not cached:
                     raise HTTPException(status_code=503, detail="Os provedores de livros estão temporariamente indisponíveis")
                 return book_from_doc(cached)
-            found = GoogleBookResult(provider="google", volume_id=payload.volume_id, title=payload.title, author=payload.author or "Autor desconhecido", cover_url=payload.cover_url, pages=payload.pages, genre=payload.genre)
+            found = GoogleBookResult(
+                provider="google",
+                volume_id=payload.volume_id,
+                title=payload.title,
+                author=payload.author or "Autor desconhecido",
+                cover_url=ensure_https(payload.cover_url),
+                pages=payload.pages,
+                genre=payload.genre,
+            )
     now = datetime.now(timezone.utc)
     data = with_progress({"title": found.title, "author": found.author, "cover_url": found.cover_url, "pages": found.pages, "genre": found.genre, "status": payload.status, "current_page": 0})
     book = Book(id=str(uuid.uuid4()), user_id=user["user_id"], created_at=now, updated_at=now, **data)
@@ -226,6 +358,9 @@ async def update_progress(book_id: str, payload: ProgressUpdate, user: dict = De
 @router.delete("/{book_id}", status_code=204)
 async def delete_book(book_id: str, user: dict = Depends(require_user)):
     result = await db.books.delete_one({"id": book_id, "user_id": user["user_id"]})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Livro não encontrado")
+    await db.quotes.delete_many({"book_id": book_id, "user_id": user["user_id"]})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Livro não encontrado")
     await db.quotes.delete_many({"book_id": book_id, "user_id": user["user_id"]})
