@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, field_validator
 
 BookStatus = Literal["unread", "reading", "finished"]
 MAX_COVER_LENGTH = 500_000  # ~375 KB em imagem base64
+MAX_REVIEW_LENGTH = 1000
 
 
 def validate_cover_url(value: str | None) -> str | None:
@@ -25,6 +26,17 @@ def validate_cover_url(value: str | None) -> str | None:
     return cleaned
 
 
+def validate_review(value: str | None) -> str | None:
+    if not value:
+        return None
+    cleaned = value.strip()
+    if not cleaned:
+        return None
+    if len(cleaned) > MAX_REVIEW_LENGTH:
+        raise ValueError("A resenha pode ter no máximo 1000 caracteres")
+    return cleaned
+
+
 class BookBase(BaseModel):
     title: str = Field(min_length=1, max_length=180)
     author: str = Field(min_length=1, max_length=180)
@@ -34,11 +46,17 @@ class BookBase(BaseModel):
     status: BookStatus = "unread"
     current_page: int = Field(default=0, ge=0)
     challenge_tags: list[str] = Field(default_factory=list, max_length=20)
+    review: str | None = None
 
     @field_validator("cover_url")
     @classmethod
     def check_cover_url(cls, value: str | None) -> str | None:
         return validate_cover_url(value)
+
+    @field_validator("review")
+    @classmethod
+    def check_review(cls, value: str | None) -> str | None:
+        return validate_review(value)
 
     @field_validator("challenge_tags")
     @classmethod
@@ -64,11 +82,17 @@ class BookUpdate(BaseModel):
     status: BookStatus | None = None
     current_page: int | None = Field(default=None, ge=0)
     challenge_tags: list[str] | None = Field(default=None, max_length=20)
+    review: str | None = None
 
     @field_validator("cover_url")
     @classmethod
     def check_cover_url(cls, value: str | None) -> str | None:
         return validate_cover_url(value)
+
+    @field_validator("review")
+    @classmethod
+    def check_review(cls, value: str | None) -> str | None:
+        return validate_review(value)
 
     @field_validator("challenge_tags")
     @classmethod
@@ -112,10 +136,6 @@ class GoogleBookImport(BaseModel):
     cover_url: str | None = None
     pages: int = Field(default=0, ge=0, le=100000)
     genre: str = Field(default="Ficção", max_length=80)
-
-
-class ProgressUpdate(BaseModel):
-    current_page: int = Field(ge=0)
 
 
 class ProgressUpdate(BaseModel):
