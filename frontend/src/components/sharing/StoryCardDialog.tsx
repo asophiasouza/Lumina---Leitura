@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { toPng } from "html-to-image";
 import { Download, Eye, EyeOff, LoaderCircle, X } from "lucide-react";
 import { toast } from "sonner";
 import { apiGetBlob } from "@/lib/api";
@@ -15,6 +14,7 @@ const CARD_W = 1080;
 const CARD_H = 1920;
 const PREVIEW_W = 270;
 const SCALE = PREVIEW_W / CARD_W;
+const MAX_QUOTE_LENGTH = 500;
 
 type Background = "cover" | "black" | "white" | "transparent";
 
@@ -32,6 +32,138 @@ interface CardTheme {
   track: string;
   fill: string;
   textShadow?: string;
+}
+
+interface CardLayout {
+  padX: number;
+  padY: number;
+  gap: number;
+  headerGap: number;
+  coverW: number;
+  coverH: number;
+  coverRadius: number;
+  titleSize: number;
+  titleLineH: number;
+  authorSize: number;
+  authorGap: number;
+  percentSize: number;
+  pagesSize: number;
+  progressHeaderGap: number;
+  barH: number;
+  quoteSize: number;
+  quoteLineH: number;
+  quoteFont: "serif" | "sans";
+  quoteItalic: boolean;
+  quoteWeight: number;
+  quoteMaxLines: number;
+}
+
+function getCardLayout(quote: string): CardLayout {
+  const trimmed = quote.trim();
+  const lineBreaks = trimmed ? trimmed.split(/\r?\n/).length - 1 : 0;
+  const effectiveLen = trimmed.length === 0 ? 0 : Math.max(trimmed.length, lineBreaks * 55);
+
+  if (effectiveLen === 0) {
+    return {
+      padX: 112,
+      padY: 128,
+      gap: 72,
+      headerGap: 44,
+      coverW: 620,
+      coverH: 930,
+      coverRadius: 32,
+      titleSize: 64,
+      titleLineH: 70,
+      authorSize: 38,
+      authorGap: 16,
+      percentSize: 104,
+      pagesSize: 38,
+      progressHeaderGap: 24,
+      barH: 26,
+      quoteSize: 48,
+      quoteLineH: 64,
+      quoteFont: "serif",
+      quoteItalic: true,
+      quoteWeight: 600,
+      quoteMaxLines: 6,
+    };
+  }
+
+  if (effectiveLen <= 180) {
+    return {
+      padX: 112,
+      padY: 120,
+      gap: 64,
+      headerGap: 40,
+      coverW: 510,
+      coverH: 765,
+      coverRadius: 32,
+      titleSize: 60,
+      titleLineH: 66,
+      authorSize: 36,
+      authorGap: 14,
+      percentSize: 94,
+      pagesSize: 36,
+      progressHeaderGap: 22,
+      barH: 24,
+      quoteSize: 46,
+      quoteLineH: 62,
+      quoteFont: "serif",
+      quoteItalic: true,
+      quoteWeight: 600,
+      quoteMaxLines: 7,
+    };
+  }
+
+  if (effectiveLen <= 330) {
+    return {
+      padX: 100,
+      padY: 112,
+      gap: 48,
+      headerGap: 30,
+      coverW: 410,
+      coverH: 615,
+      coverRadius: 28,
+      titleSize: 52,
+      titleLineH: 58,
+      authorSize: 32,
+      authorGap: 10,
+      percentSize: 70,
+      pagesSize: 32,
+      progressHeaderGap: 18,
+      barH: 20,
+      quoteSize: 38,
+      quoteLineH: 53,
+      quoteFont: "sans",
+      quoteItalic: false,
+      quoteWeight: 500,
+      quoteMaxLines: 11,
+    };
+  }
+
+  return {
+    padX: 92,
+    padY: 108,
+    gap: 40,
+    headerGap: 24,
+    coverW: 330,
+    coverH: 495,
+    coverRadius: 24,
+    titleSize: 46,
+    titleLineH: 52,
+    authorSize: 30,
+    authorGap: 8,
+    percentSize: 54,
+    pagesSize: 30,
+    progressHeaderGap: 16,
+    barH: 18,
+    quoteSize: 35,
+    quoteLineH: 49,
+    quoteFont: "sans",
+    quoteItalic: false,
+    quoteWeight: 500,
+    quoteMaxLines: 15,
+  };
 }
 
 function themeFor(background: Background, palette: CoverPalette): CardTheme {
@@ -61,7 +193,9 @@ interface CoverAsset {
 }
 
 async function loadCover(url: string): Promise<CoverAsset> {
-  const dataUrl = await blobToDataUrl(await apiGetBlob(`/covers?url=${encodeURIComponent(url)}`));
+  const dataUrl = url.startsWith("data:image/")
+    ? url
+    : await blobToDataUrl(await apiGetBlob(`/covers?url=${encodeURIComponent(url)}`));
   const palette = await extractPalette(dataUrl).catch(() => DEFAULT_PALETTE);
   return { dataUrl, palette };
 }
@@ -74,49 +208,137 @@ interface StoryCardProps {
   quote: string;
 }
 
-// Rendered at true 1080×1920 and scaled down for preview; html-to-image captures it unscaled.
 function StoryCard({ book, cover, theme, showTitle, quote }: StoryCardProps) {
-  const hasQuote = quote.trim().length > 0;
-  const coverW = hasQuote ? 520 : 620;
-  const coverH = Math.round(coverW * 1.5);
+  const trimmedQuote = quote.trim();
+  const hasQuote = trimmedQuote.length > 0;
+  const layout = getCardLayout(quote);
   const progress = Math.round(book.progress);
   const pagesLabel = book.pages > 0 ? `${book.current_page} de ${book.pages} páginas` : `página ${book.current_page}`;
   const shadow: CSSProperties = theme.textShadow ? { textShadow: theme.textShadow } : {};
+  const quoteFontFamily =
+    layout.quoteFont === "serif" ? "'Playfair Display Variable', Georgia, serif" : "'Outfit Variable', system-ui, sans-serif";
 
   return (
     <div
-      style={{ width: CARD_W, height: CARD_H, background: theme.background, color: theme.text, padding: "128px 112px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 72, boxSizing: "border-box", fontFamily: "'Outfit Variable', sans-serif" }}
+      style={{
+        width: CARD_W,
+        height: CARD_H,
+        background: theme.background,
+        color: theme.text,
+        padding: `${layout.padY}px ${layout.padX}px`,
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: layout.gap,
+        boxSizing: "border-box",
+        fontFamily: "'Outfit Variable', system-ui, sans-serif",
+      }}
       data-testid="story-card-canvas"
     >
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 44 }}>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: layout.headerGap }}>
         {cover ? (
-          <img src={cover} alt="" style={{ width: coverW, height: coverH, objectFit: "cover", borderRadius: 32, boxShadow: "0 48px 96px rgba(0,0,0,0.38)" }} data-testid="story-card-cover" />
+          <img
+            src={cover}
+            alt=""
+            style={{
+              width: layout.coverW,
+              height: layout.coverH,
+              objectFit: "cover",
+              borderRadius: layout.coverRadius,
+              boxShadow: "0 48px 96px rgba(0,0,0,0.38)",
+            }}
+            data-testid="story-card-cover"
+          />
         ) : (
-          <div style={{ width: coverW, height: coverH, borderRadius: 32, background: "linear-gradient(160deg,#b79aff,#6c3ce9)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", padding: 56, textAlign: "center", fontFamily: "'Playfair Display Variable', serif", fontSize: 64, fontWeight: 800, lineHeight: 1.1, boxShadow: "0 48px 96px rgba(0,0,0,0.38)", boxSizing: "border-box" }} data-testid="story-card-cover-fallback">
+          <div
+            style={{
+              width: layout.coverW,
+              height: layout.coverH,
+              borderRadius: layout.coverRadius,
+              background: "linear-gradient(160deg,#b79aff,#6c3ce9)",
+              color: "#fff",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              padding: Math.round(layout.coverW * 0.1),
+              textAlign: "center",
+              fontFamily: "'Playfair Display Variable', Georgia, serif",
+              fontSize: Math.round(layout.coverW * 0.11),
+              fontWeight: 800,
+              lineHeight: 1.1,
+              boxShadow: "0 48px 96px rgba(0,0,0,0.38)",
+              boxSizing: "border-box",
+            }}
+            data-testid="story-card-cover-fallback"
+          >
             {book.title}
           </div>
         )}
         {showTitle && (
-          <div style={{ textAlign: "center", maxWidth: 820, ...shadow }} data-testid="story-card-title-block">
-            <div style={{ fontFamily: "'Playfair Display Variable', serif", fontSize: 68, fontWeight: 800, lineHeight: 1.08, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{book.title}</div>
-            <div style={{ marginTop: 16, fontSize: 38, fontWeight: 500, color: theme.muted }}>{book.author}</div>
+          <div style={{ textAlign: "center", maxWidth: CARD_W - layout.padX * 2, ...shadow }} data-testid="story-card-title-block">
+            <div
+              style={{
+                fontFamily: "'Playfair Display Variable', Georgia, serif",
+                fontSize: layout.titleSize,
+                fontWeight: 800,
+                lineHeight: `${layout.titleLineH}px`,
+                display: "-webkit-box",
+                WebkitLineClamp: 2,
+                WebkitBoxOrient: "vertical",
+                overflow: "hidden",
+              }}
+            >
+              {book.title}
+            </div>
+            <div style={{ marginTop: layout.authorGap, fontSize: layout.authorSize, fontWeight: 500, color: theme.muted }}>
+              {book.author}
+            </div>
           </div>
         )}
       </div>
 
       <div style={{ width: "100%", ...shadow }} data-testid="story-card-progress">
-        <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", marginBottom: 24 }}>
-          <span style={{ fontFamily: "'Playfair Display Variable', serif", fontSize: 104, fontWeight: 800, lineHeight: 0.9 }}>{progress}%</span>
-          <span style={{ fontSize: 38, fontWeight: 600, color: theme.muted }}>{pagesLabel}</span>
+        <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", marginBottom: layout.progressHeaderGap }}>
+          <span style={{ fontFamily: "'Playfair Display Variable', Georgia, serif", fontSize: layout.percentSize, fontWeight: 800, lineHeight: 0.9 }}>
+            {progress}%
+          </span>
+          <span style={{ fontSize: layout.pagesSize, fontWeight: 600, color: theme.muted }}>{pagesLabel}</span>
         </div>
-        <div style={{ height: 26, borderRadius: 999, background: theme.track, overflow: "hidden", boxShadow: theme.textShadow ? "0 4px 20px rgba(0,0,0,0.35)" : undefined }}>
+        <div
+          style={{
+            height: layout.barH,
+            borderRadius: 999,
+            background: theme.track,
+            overflow: "hidden",
+            boxShadow: theme.textShadow ? "0 4px 20px rgba(0,0,0,0.35)" : undefined,
+          }}
+        >
           <div style={{ width: `${Math.max(progress, 2)}%`, height: "100%", borderRadius: 999, background: theme.fill }} />
         </div>
       </div>
 
       {hasQuote && (
-        <div style={{ fontFamily: "'Playfair Display Variable', serif", fontStyle: "italic", fontSize: 48, fontWeight: 600, lineHeight: 1.34, textAlign: "center", maxWidth: 840, display: "-webkit-box", WebkitLineClamp: 5, WebkitBoxOrient: "vertical", overflow: "hidden", ...shadow }} data-testid="story-card-quote">
-          “{quote.trim()}”
+        <div
+          style={{
+            fontFamily: quoteFontFamily,
+            fontStyle: layout.quoteItalic ? "italic" : "normal",
+            fontSize: layout.quoteSize,
+            fontWeight: layout.quoteWeight,
+            lineHeight: `${layout.quoteLineH}px`,
+            textAlign: "center",
+            maxWidth: CARD_W - layout.padX * 2,
+            whiteSpace: "pre-line",
+            overflowWrap: "anywhere",
+            display: "-webkit-box",
+            WebkitLineClamp: layout.quoteMaxLines,
+            WebkitBoxOrient: "vertical",
+            overflow: "hidden",
+            ...shadow,
+          }}
+          data-testid="story-card-quote"
+        >
+          “{trimmedQuote}”
         </div>
       )}
     </div>
@@ -137,7 +359,6 @@ export default function StoryCardDialog({ open, onOpenChange, books, quotes, ini
   const [quote, setQuote] = useState("");
   const [background, setBackground] = useState<Background>("cover");
   const [downloading, setDownloading] = useState(false);
-  const cardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (open && !books.some((b) => b.id === bookId)) setBookId(initialBookId ?? books[0]?.id ?? "");
@@ -156,7 +377,7 @@ export default function StoryCardDialog({ open, onOpenChange, books, quotes, ini
   const theme = themeFor(background, cover.data?.palette ?? DEFAULT_PALETTE);
   const coverLoading = Boolean(book?.cover_url) && cover.isLoading;
 
-    const download = async () => {
+  const download = async () => {
     if (!book) return;
     setDownloading(true);
     try {
@@ -183,27 +404,57 @@ export default function StoryCardDialog({ open, onOpenChange, books, quotes, ini
         ctx.fillRect(0, 0, CARD_W, CARD_H);
       }
 
-      const hasQuote = quote.trim().length > 0;
-      const coverW = hasQuote ? 520 : 620;
-      const coverH = Math.round(coverW * 1.5);
+      const trimmedQuote = quote.trim();
+      const hasQuote = trimmedQuote.length > 0;
+      const layout = getCardLayout(quote);
       const progress = Math.round(book.progress);
       const pagesLabel = book.pages > 0 ? `${book.current_page} de ${book.pages} páginas` : `página ${book.current_page}`;
+      const maxContentW = CARD_W - layout.padX * 2;
 
-      const wrapLines = (text: string, maxW: number, maxLines = 10) => {
-        const words = text.split(/\s+/);
+      const wrapLines = (text: string, maxW: number, maxLines: number) => {
         const lines: string[] = [];
-        let line = "";
-        for (const w of words) {
-          const test = line ? `${line} ${w}` : w;
-          if (ctx.measureText(test).width > maxW && line) {
-            lines.push(line);
-            line = w;
-            if (lines.length >= maxLines) break;
-          } else {
-            line = test;
+        const paragraphs = text.split(/\r?\n/);
+
+        for (const paragraph of paragraphs) {
+          if (lines.length >= maxLines) break;
+          const words = paragraph.trim().split(/\s+/).filter(Boolean);
+          if (words.length === 0) {
+            if (lines.length > 0 && lines.length < maxLines) lines.push("");
+            continue;
           }
+
+          let line = "";
+          for (const rawWord of words) {
+            if (lines.length >= maxLines) break;
+            const test = line ? `${line} ${rawWord}` : rawWord;
+            if (ctx.measureText(test).width <= maxW) {
+              line = test;
+              continue;
+            }
+            if (line) {
+              lines.push(line);
+              line = "";
+              if (lines.length >= maxLines) break;
+            }
+            if (ctx.measureText(rawWord).width <= maxW) {
+              line = rawWord;
+            } else {
+              let chunk = "";
+              for (const char of rawWord) {
+                if (ctx.measureText(chunk + char).width > maxW && chunk) {
+                  lines.push(chunk);
+                  chunk = char;
+                  if (lines.length >= maxLines) break;
+                } else {
+                  chunk += char;
+                }
+              }
+              if (lines.length < maxLines) line = chunk;
+            }
+          }
+          if (line && lines.length < maxLines) lines.push(line);
         }
-        if (line && lines.length < maxLines) lines.push(line);
+
         return lines;
       };
 
@@ -217,51 +468,72 @@ export default function StoryCardDialog({ open, onOpenChange, books, quotes, ini
         ctx.closePath();
       };
 
-      // Medidas verticais para centralizar igual ao preview
-      const maxContentW = CARD_W - 224;
-      ctx.font = "800 60px 'Playfair Display Variable', Georgia, serif";
-      const titleLines = showTitle ? wrapLines(book.title, 820, 2) : [];
-      const titleBlockH = showTitle ? 44 + titleLines.length * 64 + 16 + 44 : 0;
+      const titleFont = `800 ${layout.titleSize}px 'Playfair Display Variable', Georgia, serif`;
+      const authorFont = `500 ${layout.authorSize}px 'Outfit Variable', system-ui, sans-serif`;
+      const percentFont = `800 ${layout.percentSize}px 'Playfair Display Variable', Georgia, serif`;
+      const pagesFont = `600 ${layout.pagesSize}px 'Outfit Variable', system-ui, sans-serif`;
+      const quoteFont = `${layout.quoteItalic ? "italic " : ""}${layout.quoteWeight} ${layout.quoteSize}px ${
+        layout.quoteFont === "serif" ? "'Playfair Display Variable', Georgia, serif" : "'Outfit Variable', system-ui, sans-serif"
+      }`;
 
-      ctx.font = "italic 600 48px 'Playfair Display Variable', Georgia, serif";
-      const quoteLines = hasQuote ? wrapLines(`"${quote.trim()}"`, maxContentW, 6) : [];
-      const quoteBlockH = hasQuote ? 72 + quoteLines.length * 64 : 0;
+      ctx.font = titleFont;
+      const titleLines = showTitle ? wrapLines(book.title, maxContentW, 2) : [];
+      const titleBlockH = showTitle
+        ? layout.headerGap + titleLines.length * layout.titleLineH + layout.authorGap + layout.authorSize
+        : 0;
 
-      const progressBlockH = 72 + 104 + 24 + 26;
-      const totalH = coverH + titleBlockH + progressBlockH + quoteBlockH;
-      let y = Math.round((CARD_H - totalH) / 2);
+      ctx.font = quoteFont;
+      const quoteLines = hasQuote ? wrapLines(`“${trimmedQuote}”`, maxContentW, layout.quoteMaxLines) : [];
+      const quoteBlockH = hasQuote ? layout.gap + quoteLines.length * layout.quoteLineH : 0;
+
+      const progressBlockH = layout.gap + layout.percentSize + layout.progressHeaderGap + layout.barH;
+      const totalH = layout.coverH + titleBlockH + progressBlockH + quoteBlockH;
+      let y = Math.max(layout.padY, Math.round((CARD_H - totalH) / 2));
 
       // 2. Capa do livro
-      const coverX = Math.round((CARD_W - coverW) / 2);
+      const coverX = Math.round((CARD_W - layout.coverW) / 2);
       ctx.save();
       ctx.shadowColor = "rgba(0,0,0,0.38)";
       ctx.shadowBlur = 96;
       ctx.shadowOffsetY = 48;
-      roundRect(coverX, y, coverW, coverH, 32);
+      roundRect(coverX, y, layout.coverW, layout.coverH, layout.coverRadius);
       ctx.fillStyle = "#8d79ff";
       ctx.fill();
       ctx.restore();
 
       ctx.save();
-      roundRect(coverX, y, coverW, coverH, 32);
+      roundRect(coverX, y, layout.coverW, layout.coverH, layout.coverRadius);
       ctx.clip();
       if (coverData) {
         const img = new Image();
         img.src = coverData;
         await img.decode();
-        const scale = Math.max(coverW / img.width, coverH / img.height);
+        const scale = Math.max(layout.coverW / img.width, layout.coverH / img.height);
         const dw = img.width * scale;
         const dh = img.height * scale;
-        ctx.drawImage(img, coverX + (coverW - dw) / 2, y + (coverH - dh) / 2, dw, dh);
+        ctx.drawImage(img, coverX + (layout.coverW - dw) / 2, y + (layout.coverH - dh) / 2, dw, dh);
       } else {
-        const g = ctx.createLinearGradient(coverX, y, coverX + coverW * 0.35, y + coverH);
-        g.addColorStop(0, "#8d79ff");
+        const g = ctx.createLinearGradient(coverX, y, coverX + layout.coverW * 0.35, y + layout.coverH);
+        g.addColorStop(0, "#b79aff");
         g.addColorStop(1, "#6c3ce9");
         ctx.fillStyle = g;
-        ctx.fillRect(coverX, y, coverW, coverH);
+        ctx.fillRect(coverX, y, layout.coverW, layout.coverH);
+
+        const fbFontSize = Math.round(layout.coverW * 0.11);
+        const fbLineH = Math.round(fbFontSize * 1.15);
+        ctx.font = `800 ${fbFontSize}px 'Playfair Display Variable', Georgia, serif`;
+        const fbLines = wrapLines(book.title, layout.coverW * 0.8, 4);
+        ctx.fillStyle = "#ffffff";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        let fbY = y + Math.round((layout.coverH - fbLines.length * fbLineH) / 2);
+        for (const l of fbLines) {
+          ctx.fillText(l, coverX + layout.coverW / 2, fbY);
+          fbY += fbLineH;
+        }
       }
       ctx.restore();
-      y += coverH;
+      y += layout.coverH;
 
       if (theme.textShadow) {
         ctx.shadowColor = "rgba(0,0,0,0.45)";
@@ -271,62 +543,65 @@ export default function StoryCardDialog({ open, onOpenChange, books, quotes, ini
 
       // 3. Título e autor
       if (showTitle) {
-        y += 44;
+        y += layout.headerGap;
         ctx.textAlign = "center";
+        ctx.textBaseline = "top";
         ctx.fillStyle = theme.text;
-        ctx.font = "800 60px 'Playfair Display Variable', Georgia, serif";
+        ctx.font = titleFont;
         for (const l of titleLines) {
-          y += 60;
           ctx.fillText(l, CARD_W / 2, y);
-          y += 4;
+          y += layout.titleLineH;
         }
-        y += 16 + 38;
+        y += layout.authorGap;
         ctx.fillStyle = theme.muted;
-        ctx.font = "500 38px system-ui, sans-serif";
+        ctx.font = authorFont;
         ctx.fillText(book.author, CARD_W / 2, y);
+        y += layout.authorSize;
       }
 
       // 4. Progresso + barra
-      y += 72;
-      const leftX = 112;
-      const rightX = CARD_W - 112;
-      y += 94;
+      y += layout.gap;
+      const leftX = layout.padX;
+      const rightX = CARD_W - layout.padX;
+      const rowBottomY = y + layout.percentSize;
+      ctx.textBaseline = "alphabetic";
       ctx.textAlign = "left";
       ctx.fillStyle = theme.text;
-      ctx.font = "800 104px 'Playfair Display Variable', Georgia, serif";
-      ctx.fillText(`${progress}%`, leftX, y);
+      ctx.font = percentFont;
+      ctx.fillText(`${progress}%`, leftX, rowBottomY);
 
       ctx.textAlign = "right";
       ctx.fillStyle = theme.muted;
-      ctx.font = "600 38px system-ui, sans-serif";
-      ctx.fillText(pagesLabel, rightX, y);
+      ctx.font = pagesFont;
+      ctx.fillText(pagesLabel, rightX, rowBottomY);
 
-      y += 24;
-      roundRect(leftX, y, maxContentW, 26, 13);
+      y = rowBottomY + layout.progressHeaderGap;
+      const barRadius = Math.round(layout.barH / 2);
+      roundRect(leftX, y, maxContentW, layout.barH, barRadius);
       ctx.fillStyle = theme.track;
       ctx.fill();
 
-      const fillW = Math.max(26, Math.round((maxContentW * Math.max(progress, 2)) / 100));
-      roundRect(leftX, y, fillW, 26, 13);
+      const fillW = Math.max(layout.barH, Math.round((maxContentW * Math.max(progress, 2)) / 100));
+      roundRect(leftX, y, fillW, layout.barH, barRadius);
       ctx.fillStyle = theme.fill;
       ctx.fill();
-      y += 26;
+      y += layout.barH;
 
       // 5. Citação
       if (hasQuote) {
-        y += 72;
+        y += layout.gap;
         ctx.textAlign = "center";
+        ctx.textBaseline = "top";
         ctx.fillStyle = theme.text;
-        ctx.font = "italic 600 48px 'Playfair Display Variable', Georgia, serif";
+        ctx.font = quoteFont;
         for (const l of quoteLines) {
-          y += 56;
           ctx.fillText(l, CARD_W / 2, y);
-          y += 8;
+          y += layout.quoteLineH;
         }
       }
 
       const blob = await new Promise<Blob>((resolve, reject) =>
-        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("blob"))), "image/png")
+        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("blob"))), "image/png"),
       );
       const file = new File([blob], "card-lumina.png", { type: "image/png" });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -349,30 +624,44 @@ export default function StoryCardDialog({ open, onOpenChange, books, quotes, ini
     }
   };
 
-  const pick = (id: string) => { setBookId(id); setQuote(""); };
+  const pick = (id: string) => {
+    setBookId(id);
+    setQuote("");
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl" data-testid="story-card-dialog">
         <DialogHeader>
-          <DialogTitle className="font-serif text-2xl" data-testid="story-card-dialog-title">Card para Stories</DialogTitle>
-          <DialogDescription data-testid="story-card-dialog-description">Imagem vertical 9:16 em 1080×1920px, pronta para postar.</DialogDescription>
+          <DialogTitle className="font-serif text-2xl" data-testid="story-card-dialog-title">
+            Card para Stories
+          </DialogTitle>
+          <DialogDescription data-testid="story-card-dialog-description">
+            Imagem vertical 9:16 em 1080×1920px, pronta para postar.
+          </DialogDescription>
         </DialogHeader>
 
         {!book ? (
-          <p className="py-10 text-center text-sm text-muted-foreground" data-testid="story-card-empty">Adicione um livro à estante para montar seu card.</p>
+          <p className="py-10 text-center text-sm text-muted-foreground" data-testid="story-card-empty">
+            Adicione um livro à estante para montar seu card.
+          </p>
         ) : (
           <div className="grid gap-6 md:grid-cols-[auto_1fr]">
             <div className="mx-auto">
               <div
                 className="relative overflow-hidden rounded-2xl ring-1 ring-foreground/10"
-                style={{ width: PREVIEW_W, height: CARD_H * SCALE, background: background === "transparent" ? "repeating-conic-gradient(#3f3f46 0% 25%, #52525b 0% 50%) 50% / 16px 16px" : undefined }}
+                style={{
+                  width: PREVIEW_W,
+                  height: CARD_H * SCALE,
+                  background:
+                    background === "transparent"
+                      ? "repeating-conic-gradient(#3f3f46 0% 25%, #52525b 0% 50%) 50% / 16px 16px"
+                      : undefined,
+                }}
                 data-testid="story-card-preview"
               >
                 <div style={{ transform: `scale(${SCALE})`, transformOrigin: "top left", width: CARD_W, height: CARD_H }}>
-                  <div ref={cardRef}>
-                    <StoryCard book={book} cover={coverData} theme={theme} showTitle={showTitle} quote={quote} />
-                  </div>
+                  <StoryCard book={book} cover={coverData} theme={theme} showTitle={showTitle} quote={quote} />
                 </div>
                 {coverLoading && (
                   <div className="absolute inset-0 grid place-items-center bg-background/40 backdrop-blur-sm" data-testid="story-card-cover-loading">
@@ -380,19 +669,32 @@ export default function StoryCardDialog({ open, onOpenChange, books, quotes, ini
                   </div>
                 )}
               </div>
-              <p className="mt-2 text-center font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground" data-testid="story-card-size-label">1080 × 1920 px</p>
+              <p className="mt-2 text-center font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground" data-testid="story-card-size-label">
+                1080 × 1920 px
+              </p>
             </div>
 
             <div className="space-y-5">
               <label className="block text-sm font-bold" data-testid="story-card-book-label">
                 Livro
-                <select value={bookId} onChange={(event) => pick(event.target.value)} className="mt-1 h-9 w-full rounded-lg border border-input bg-background px-3 text-sm font-normal" data-testid="story-card-book-select">
-                  {books.map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}
+                <select
+                  value={bookId}
+                  onChange={(event) => pick(event.target.value)}
+                  className="mt-1 h-9 w-full rounded-lg border border-input bg-background px-3 text-sm font-normal"
+                  data-testid="story-card-book-select"
+                >
+                  {books.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.title}
+                    </option>
+                  ))}
                 </select>
               </label>
 
               <div>
-                <p className="text-sm font-bold" data-testid="story-card-background-label">Fundo</p>
+                <p className="text-sm font-bold" data-testid="story-card-background-label">
+                  Fundo
+                </p>
                 <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Fundo do card">
                   {BACKGROUNDS.map((option) => (
                     <button
@@ -401,10 +703,21 @@ export default function StoryCardDialog({ open, onOpenChange, books, quotes, ini
                       role="radio"
                       aria-checked={background === option.id}
                       onClick={() => setBackground(option.id)}
-                      className={cn("flex flex-col items-center gap-1.5 rounded-xl border p-2 text-xs font-semibold transition-[border-color,transform] hover:-translate-y-0.5", background === option.id ? "border-primary ring-2 ring-primary/30" : "border-border")}
+                      className={cn(
+                        "flex flex-col items-center gap-1.5 rounded-xl border p-2 text-xs font-semibold transition-[border-color,transform] hover:-translate-y-0.5",
+                        background === option.id ? "border-primary ring-2 ring-primary/30" : "border-border",
+                      )}
                       data-testid={`story-card-bg-${option.id}`}
                     >
-                      <span className="h-9 w-full rounded-lg ring-1 ring-foreground/10" style={{ background: option.id === "cover" && cover.data ? `linear-gradient(165deg, ${cover.data.palette.from}, ${cover.data.palette.to})` : option.swatch }} />
+                      <span
+                        className="h-9 w-full rounded-lg ring-1 ring-foreground/10"
+                        style={{
+                          background:
+                            option.id === "cover" && cover.data
+                              ? `linear-gradient(165deg, ${cover.data.palette.from}, ${cover.data.palette.to})`
+                              : option.swatch,
+                        }}
+                      />
                       {option.label}
                     </button>
                   ))}
@@ -419,24 +732,63 @@ export default function StoryCardDialog({ open, onOpenChange, books, quotes, ini
                 data-testid="story-card-toggle-title"
               >
                 <span>Título e autor abaixo da capa</span>
-                <span className="flex items-center gap-1.5 text-xs text-muted-foreground">{showTitle ? <><Eye size={14} /> Visível</> : <><EyeOff size={14} /> Oculto</>}</span>
+                <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  {showTitle ? (
+                    <>
+                      <Eye size={14} /> Visível
+                    </>
+                  ) : (
+                    <>
+                      <EyeOff size={14} /> Oculto
+                    </>
+                  )}
+                </span>
               </button>
 
               <div>
-                <div className="flex items-center justify-between">
-                  <label htmlFor="story-card-quote" className="text-sm font-bold" data-testid="story-card-quote-label">Citação (opcional)</label>
-                  {quote && (
-                    <button type="button" onClick={() => setQuote("")} className="flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground" data-testid="story-card-quote-clear">
-                      <X size={12} /> Limpar
-                    </button>
-                  )}
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="story-card-quote" className="text-sm font-bold" data-testid="story-card-quote-label">
+                    Citação (opcional)
+                  </label>
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      {quote.length}/{MAX_QUOTE_LENGTH}
+                    </span>
+                    {quote && (
+                      <button
+                        type="button"
+                        onClick={() => setQuote("")}
+                        className="flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
+                        data-testid="story-card-quote-clear"
+                      >
+                        <X size={12} /> Limpar
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <Textarea id="story-card-quote" value={quote} onChange={(event) => setQuote(event.target.value)} maxLength={280} placeholder="Digite ou cole uma frase — ou deixe em branco" className="mt-1 min-h-24" data-testid="story-card-quote-input" />
+                <Textarea
+                  id="story-card-quote"
+                  value={quote}
+                  onChange={(event) => setQuote(event.target.value)}
+                  maxLength={MAX_QUOTE_LENGTH}
+                  placeholder="Digite ou cole uma frase (até 500 caracteres) — ou deixe em branco"
+                  className="mt-1 min-h-28"
+                  data-testid="story-card-quote-input"
+                />
                 {bookQuotes.length > 0 && (
                   <div className="mt-2 space-y-1.5" data-testid="story-card-saved-quotes">
                     <p className="text-xs font-semibold text-muted-foreground">Citações salvas deste livro</p>
                     {bookQuotes.slice(0, 4).map((q) => (
-                      <button key={q.id} type="button" onClick={() => setQuote(q.text)} className={cn("line-clamp-2 w-full rounded-lg border px-3 py-2 text-left font-serif text-sm italic transition-[background-color] hover:bg-secondary", quote === q.text ? "border-primary bg-primary/5" : "border-border")} data-testid={`story-card-saved-quote-${q.id}`}>
+                      <button
+                        key={q.id}
+                        type="button"
+                        onClick={() => setQuote(q.text.slice(0, MAX_QUOTE_LENGTH))}
+                        className={cn(
+                          "line-clamp-2 w-full rounded-lg border px-3 py-2 text-left font-serif text-sm italic transition-[background-color] hover:bg-secondary",
+                          quote === q.text ? "border-primary bg-primary/5" : "border-border",
+                        )}
+                        data-testid={`story-card-saved-quote-${q.id}`}
+                      >
                         “{q.text}”
                       </button>
                     ))}
@@ -444,11 +796,21 @@ export default function StoryCardDialog({ open, onOpenChange, books, quotes, ini
                 )}
               </div>
 
-              <Button type="button" onClick={download} disabled={downloading || coverLoading} className="h-10 w-full" data-testid="download-story-card-button">
+              <Button
+                type="button"
+                onClick={download}
+                disabled={downloading || coverLoading}
+                className="h-10 w-full"
+                data-testid="download-story-card-button"
+              >
                 {downloading ? <LoaderCircle className="animate-spin" size={16} /> : <Download size={16} />}
                 {downloading ? "Gerando PNG..." : "Baixar PNG"}
               </Button>
-              {cover.isError && <p className="text-xs text-muted-foreground" data-testid="story-card-cover-error">Não conseguimos carregar a capa deste livro; o card usa uma capa ilustrada.</p>}
+              {cover.isError && (
+                <p className="text-xs text-muted-foreground" data-testid="story-card-cover-error">
+                  Não conseguimos carregar a capa deste livro; o card usa uma capa ilustrada.
+                </p>
+              )}
             </div>
           </div>
         )}
