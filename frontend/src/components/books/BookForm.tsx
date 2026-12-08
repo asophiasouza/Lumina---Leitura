@@ -5,10 +5,22 @@ import { toast } from "sonner";
 import { apiPatch, apiPost } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import ThemeTagPicker from "@/components/books/ThemeTagPicker";
 import type { Book, BookDraft, BookStatus } from "@/lib/types";
 
-const EMPTY: BookDraft = { title: "", author: "", cover_url: "", pages: 0, genre: "Ficção", status: "unread", challenge_tags: [] };
+const MAX_REVIEW_LENGTH = 1000;
+
+const EMPTY: BookDraft = {
+  title: "",
+  author: "",
+  cover_url: "",
+  pages: 0,
+  genre: "Ficção",
+  status: "unread",
+  challenge_tags: [],
+  review: "",
+};
 
 function compressImageToDataUrl(file: File, maxWidth = 420, maxHeight = 640, quality = 0.82): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -45,7 +57,7 @@ function compressImageToDataUrl(file: File, maxWidth = 420, maxHeight = 640, qua
   });
 }
 
-// Create (no `book`) or edit an existing book, including its cover and challenge tags.
+// Create (no `book`) or edit an existing book, including cover, review, and challenge tags.
 export default function BookForm({ book, onDone }: { book?: Book; onDone: () => void }) {
   const client = useQueryClient();
   const [draft, setDraft] = useState<BookDraft>(
@@ -58,6 +70,7 @@ export default function BookForm({ book, onDone }: { book?: Book; onDone: () => 
           genre: book.genre,
           status: book.status,
           challenge_tags: book.challenge_tags ?? [],
+          review: book.review ?? "",
         }
       : EMPTY,
   );
@@ -73,10 +86,16 @@ export default function BookForm({ book, onDone }: { book?: Book; onDone: () => 
 
   const prefix = book ? "edit" : "manual";
   const isDataUrl = Boolean(draft.cover_url?.startsWith("data:image/"));
+  const reviewText = draft.review ?? "";
+  const showReviewField = draft.status === "finished" || reviewText.trim().length > 0;
 
   const mutation = useMutation({
     mutationFn: () => {
-      const payload: BookDraft = { ...draft, cover_url: (draft.cover_url ?? "").trim() };
+      const payload: BookDraft = {
+        ...draft,
+        cover_url: (draft.cover_url ?? "").trim(),
+        review: reviewText.trim(),
+      };
       return book ? apiPatch<Book>(`/books/${book.id}`, payload) : apiPost<Book>("/books", payload);
     },
     onSuccess: () => {
@@ -266,6 +285,28 @@ export default function BookForm({ book, onDone }: { book?: Book; onDone: () => 
           <option value="finished">Concluído</option>
         </select>
       </label>
+
+      {showReviewField && (
+        <div className="space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor={`${prefix}-review-input`} className="text-sm font-bold">
+              Resenha (opcional)
+            </label>
+            <span className="font-mono text-[11px] text-muted-foreground">
+              {reviewText.length}/{MAX_REVIEW_LENGTH}
+            </span>
+          </div>
+          <Textarea
+            id={`${prefix}-review-input`}
+            value={reviewText}
+            onChange={(event) => setDraft({ ...draft, review: event.target.value })}
+            maxLength={MAX_REVIEW_LENGTH}
+            placeholder="Escreva o que achou deste livro (até 1000 caracteres)..."
+            className="min-h-28 resize-y"
+            data-testid={`${prefix}-review-input`}
+          />
+        </div>
+      )}
 
       <ThemeTagPicker value={draft.challenge_tags} onChange={(challenge_tags) => setDraft({ ...draft, challenge_tags })} />
 
