@@ -1,6 +1,6 @@
 # Lumina — Estante Digital e Diário de Leitura
 
-O **Lumina** nasceu da vontade de ter um espaço visual, leve e sem distrações para organizar minhas leituras, registrar citações marcantes e compartilhar o progresso dos livros de um jeito bonito.
+O **Lumina** nasceu da vontade de ter um espaço visual, leve e sem distrações para organizar minhas leituras, registrar citações marcantes e compartilhar o progresso dos livros de um jeito único.
 
 Mais do que uma simples lista de livros, o projeto foi construído como uma aplicação completa em nuvem, pensado para funcionar de forma fluida tanto no computador quanto no celular.
 
