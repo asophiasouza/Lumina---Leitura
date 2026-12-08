@@ -246,7 +246,32 @@ export default function BookForm({ book, onDone }: { book?: Book; onDone: () => 
         <label className="block text-sm font-bold">
           Gênero
           <Input
-            value={draft
+            value={draft.genre}
+            onChange={(event) => setDraft({ ...draft, genre: event.target.value })}
+            data-testid={`${prefix}-genre-input`}
+          />
+        </label>
+      </div>
+
+      <label className="block text-sm font-bold">
+        Status
+        <select
+          value={draft.status}
+          onChange={(event) => setDraft({ ...draft, status: event.target.value as BookStatus })}
+          className="mt-1 h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
+          data-testid={`${prefix}-status-select`}
+        >
+          <option value="unread">Quero ler</option>
+          <option value="reading">Lendo agora</option>
+          <option value="finished">Concluído</option>
+        </select>
+      </label>
+
+      <ThemeTagPicker value={draft.challenge_tags} onChange={(challenge_tags) => setDraft({ ...draft, challenge_tags })} />
+
+      <Button type="submit" disabled={mutation.isPending} className="w-full" data-testid="book-form-submit-button">
+        {mutation.isPending ? "Salvando..." : book ? "Salvar alterações" : "Adicionar à estante"}
+      </Button>
     </form>
   );
 }
