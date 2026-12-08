@@ -14,6 +14,7 @@ export interface Book {
   challenge_tags: string[];
   created_at: string;
   updated_at: string;
+  review?: string | null;
 }
 
 export interface BookDraft {
