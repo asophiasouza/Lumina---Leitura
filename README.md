@@ -1,4 +1,4 @@
-# 📚 Lumina — Estante Digital e Diário de Leitura
+# Lumina — Estante Digital e Diário de Leitura
 
 O **Lumina** nasceu da vontade de ter um espaço visual, leve e sem distrações para organizar minhas leituras, registrar citações marcantes e compartilhar o progresso dos livros de um jeito bonito.
 
@@ -8,7 +8,7 @@ Mais do que uma simples lista de livros, o projeto foi construído como uma apli
 
 ---
 
-## ✨ O que o app faz
+## O que o app web faz
 
 * **Estante Interativa:** Organização de livros por status (*Lendo*, *Quero Ler* e *Lidos*) com visualização em capas ou lombadas.
 * **Busca Automatizada e Capas Personalizadas:** Integração com APIs externas para buscar título, autor, capa e total de páginas automaticamente — com suporte para **adicionar ou substituir a foto de capa manualmente** em livros sem imagem.
@@ -18,7 +18,7 @@ Mais do que uma simples lista de livros, o projeto foi construído como uma apli
 
 ---
 
-## 🧠 Destaques Técnicos e Arquitetura
+## Destaques Técnicos e Arquitetura
 
 Desenvolver e evoluir o Lumina envolveu resolver problemas reais de integração e compatibilidade entre dispositivos:
 
@@ -29,7 +29,7 @@ Desenvolver e evoluir o Lumina envolveu resolver problemas reais de integração
 
 ---
 
-## 🛠️ Stack Tecnológica
+## Stack Tecnológica
 
 * **Frontend:** React, TypeScript, Vite, Tailwind CSS, HTML5 Canvas API
 * **Backend:** Python, FastAPI, Uvicorn
@@ -39,7 +39,7 @@ Desenvolver e evoluir o Lumina envolveu resolver problemas reais de integração
 
 ---
 
-## 🚀 Rodando o projeto localmente
+## Rodando o projeto localmente
 
 ### 1. Backend
 ```bash
