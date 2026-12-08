@@ -4,7 +4,7 @@ O **Lumina** nasceu da vontade de ter um espaço visual, leve e sem distrações
 
 Mais do que uma simples lista de livros, o projeto foi construído como uma aplicação completa em nuvem, pensado para funcionar de forma fluida tanto no computador quanto no celular.
 
-🔗 **Acesse a aplicação:** [lumina-leitura.vercel.app](https://vercel.app)
+**Acesse a aplicação:** [lumina-leitura.vercel.app](https://lumina-leitura.vercel.app/)
 
 ---
 
