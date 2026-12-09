@@ -239,8 +239,8 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (!books.data) return;
-    const currentMilestone = Math.floor(counts.finished / 50) * 50;
-    if (currentMilestone < 50) return;
+    const currentMilestone = Math.floor(counts.finished / 25) * 25;
+    if (currentMilestone < 25) return;
 
     try {
       const saved = Number(window.localStorage.getItem(MILESTONE_STORAGE_KEY) || "0");
