@@ -650,9 +650,9 @@ export default function StoryCardDialog({
   );
 
   const unlockedMilestones = useMemo(() => {
-    const highest = Math.max(Math.floor(computedFinished / 25) * 25, initialMilestone ?? 0);
+    const highest = Math.max(Math.floor(computedFinished / 10) * 10, initialMilestone ?? 0);
     const list: number[] = [];
-    for (let m = 25; m <= highest; m += 25) {
+    for (let m = 10; m <= highest; m += 10) {
       list.push(m);
     }
     return list;
@@ -663,7 +663,7 @@ export default function StoryCardDialog({
   const [showTitle, setShowTitle] = useState(true);
   const [quote, setQuote] = useState("");
   const [background, setBackground] = useState<Background>("cover");
-  const [milestone, setMilestone] = useState<number>(25);
+  const [milestone, setMilestone] = useState<number>(10);
   const [milestoneBg, setMilestoneBg] = useState<MilestoneBackground>("lumina");
   const [milestoneQuote, setMilestoneQuote] = useState(MILESTONE_QUOTES[0].text);
   const [milestoneAuthor, setMilestoneAuthor] = useState(MILESTONE_QUOTES[0].author);
@@ -675,12 +675,12 @@ export default function StoryCardDialog({
     if (!books.some((b) => b.id === bookId)) {
       setBookId(initialBookId ?? books[0]?.id ?? "");
     }
-    if (initialMilestone && initialMilestone >= 25) {
+    if (initialMilestone && initialMilestone >= 10) {
       setMilestone(initialMilestone);
     } else if (unlockedMilestones.length > 0) {
       setMilestone(unlockedMilestones[unlockedMilestones.length - 1]);
     } else {
-      setMilestone(25);
+      setMilestone(10);
     }
   }, [open, books, bookId, initialBookId, initialMode, initialMilestone, unlockedMilestones]);
 
@@ -1247,7 +1247,7 @@ export default function StoryCardDialog({
             )}
             data-testid="story-card-mode-milestone"
           >
-            <Award size={14} /> Marco de leitura (25+)
+            <Award size={14} /> Marco de leitura 
           </button>
         </div>
 
@@ -1304,7 +1304,7 @@ export default function StoryCardDialog({
                 ) : (
                   <p className="mt-1.5 rounded-xl border border-border bg-secondary/40 p-3 text-xs text-muted-foreground">
                     Você tem <strong>{computedFinished}</strong> {computedFinished === 1 ? "livro concluído" : "livros concluídos"}. Complete{" "}
-                    <strong>{25 - computedFinished}</strong> para desbloquear seu primeiro marco oficial (prévia de 50 livros abaixo).
+                    <strong>{10 - computedFinished}</strong> para desbloquear seu primeiro marco oficial (prévia de 10 livros abaixo).
                   </p>
                 )}
               </div>
