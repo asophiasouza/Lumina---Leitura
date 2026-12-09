@@ -13,6 +13,19 @@ import AppShell from "@/components/layout/AppShell";
 
 const ACCENTS = ["#6C3CE9", "#E05A47", "#0D9488", "#DB2777", "#A16207", "#2563EB"];
 
+export const LEVEL_TITLES = [
+  "Iniciante da Luz",
+  "Explorador do Brilho",
+  "Veterano da Chama",
+  "Sábio do Farol",
+  "Mestre Lumina",
+];
+
+export function getLevelTitle(level: number) {
+  if (level <= 0) return "Ainda sem nível";
+  return LEVEL_TITLES[Math.min(level - 1, LEVEL_TITLES.length - 1)];
+}
+
 // Progress within the current rung (floor → next target); full once the top level is reached.
 export function rungProgress(theme: ChallengeTheme) {
   if (theme.next_target === null) return 100;
@@ -45,7 +58,7 @@ function ThemeCard({ theme, levels, featured, onFeature, onDelete }: { theme: Ch
             <span className="inline-block size-2.5 rounded-full" style={{ backgroundColor: theme.accent }} />
             <h3 className="mt-2 font-serif text-xl font-bold leading-tight" data-testid={`challenge-theme-name-${theme.id}`}>{theme.name}</h3>
             <p className="mt-1 text-xs font-semibold text-muted-foreground" data-testid={`challenge-theme-status-${theme.id}`}>
-              {theme.level === 0 ? "Ainda sem nível" : `Nível ${theme.level}`} · {theme.completed} {theme.completed === 1 ? "livro concluído" : "livros concluídos"}
+              {theme.level === 0 ? "Ainda sem nível" : `Nível ${theme.level} · ${getLevelTitle(theme.level)}`} · {theme.completed} {theme.completed === 1 ? "livro concluído" : "livros concluídos"}
             </p>
           </div>
           <div className="flex shrink-0 gap-1">
@@ -61,7 +74,7 @@ function ThemeCard({ theme, levels, featured, onFeature, onDelete }: { theme: Ch
         </div>
         <LevelLadder theme={theme} levels={levels} />
         <p className="text-xs text-muted-foreground" data-testid={`challenge-theme-next-${theme.id}`}>
-          {theme.next_target === null ? "Nível máximo alcançado. Que estante!" : `Faltam ${remaining} para o nível ${theme.level + 1}`}
+          {theme.next_target === null ? "Mestre Lumina alcançado. Que estante!" : `Faltam ${remaining} para ${getLevelTitle(theme.level + 1)}`}
         </p>
         {theme.books.length > 0 && (
           <p className="line-clamp-2 text-xs italic text-muted-foreground" data-testid={`challenge-theme-books-${theme.id}`}>{theme.books.slice(0, 4).map((b) => b.title).join(" · ")}</p>
@@ -104,11 +117,15 @@ export default function Challenges() {
               <div>
                 <p className="flex items-center gap-2 text-sm font-bold" data-testid="featured-challenge-badge"><Sparkles size={16} style={{ color: featured.accent }} /> Tema em destaque</p>
                 <h2 className="mt-3 font-serif text-4xl font-black" data-testid="featured-challenge-name">{featured.name}</h2>
-                <p className="mt-2 text-muted-foreground" data-testid="featured-challenge-copy">{featured.next_target === null ? "Você chegou ao topo deste tema." : `${featured.completed} de ${featured.next_target} livros para o nível ${featured.level + 1}.`}</p>
+                <p className="mt-2 text-muted-foreground" data-testid="featured-challenge-copy">{featured.next_target === null ? "Você alcançou o título Mestre Lumina neste tema." : `${featured.completed} de ${featured.next_target} livros para ${getLevelTitle(featured.level + 1)}.`}</p>
                 <div className="mt-6 max-w-md"><LevelLadder theme={featured} levels={data.levels} size="lg" /></div>
               </div>
-              <div className="grid size-36 place-items-center rounded-full border-[10px] bg-background/60" style={{ borderColor: featured.accent }} data-testid="featured-challenge-level">
-                <div className="text-center"><Trophy className="mx-auto" size={22} style={{ color: featured.accent }} /><p className="font-serif text-4xl font-black">{featured.level}</p><p className="text-[10px] font-bold uppercase tracking-wider">nível</p></div>
+              <div className="grid size-40 place-items-center rounded-full border-[10px] bg-background/60 px-3" style={{ borderColor: featured.accent }} data-testid="featured-challenge-level">
+                <div className="text-center">
+                  <Trophy className="mx-auto" size={20} style={{ color: featured.accent }} />
+                  <p className="font-serif text-3xl font-black leading-none">{featured.level}</p>
+                  <p className="mt-1 text-[10px] font-bold uppercase leading-tight tracking-wider">{featured.level === 0 ? "nível" : getLevelTitle(featured.level)}</p>
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -122,27 +139,3 @@ export default function Challenges() {
           {isLoading ? <p className="text-sm text-muted-foreground" data-testid="challenges-loading">Carregando desafios...</p> : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="challenge-themes-grid">
               {data?.themes.map((theme) => (
-                <ThemeCard key={theme.id} theme={theme} levels={data.levels} featured={theme.id === data.featured_id} onFeature={() => feature.mutate(theme.id)} onDelete={() => remove.mutate(theme.id)} />
-              ))}
-              <Card className="border-dashed bg-card/60" data-testid="custom-theme-card">
-                <CardContent className="space-y-3 p-5">
-                  <h3 className="font-serif text-xl font-bold">Tema personalizado</h3>
-                  <p className="text-xs text-muted-foreground">Crie seu próprio desafio, como "Autores nordestinos".</p>
-                  <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); if (name.trim().length >= 2) create.mutate(); }}>
-                    <Input value={name} onChange={(event) => setName(event.target.value)} maxLength={60} placeholder="Nome do tema" data-testid="custom-theme-name-input" />
-                    <div className="flex gap-2" role="radiogroup" aria-label="Cor do tema">
-                      {ACCENTS.map((color) => (
-                        <button key={color} type="button" role="radio" aria-checked={accent === color} onClick={() => setAccent(color)} className={cn("size-7 rounded-full transition-transform hover:scale-110", accent === color && "ring-2 ring-foreground ring-offset-2 ring-offset-background")} style={{ backgroundColor: color }} aria-label={`Cor ${color}`} data-testid={`custom-theme-accent-${color.slice(1)}`} />
-                      ))}
-                    </div>
-                    <Button type="submit" disabled={name.trim().length < 2 || create.isPending} className="w-full" data-testid="custom-theme-create-button"><Plus size={15} /> Criar tema</Button>
-                  </form>
-                </CardContent>
-              </Card>
-            </div>
-          )}
-        </section>
-      </div>
-    </AppShell>
-  );
-}
