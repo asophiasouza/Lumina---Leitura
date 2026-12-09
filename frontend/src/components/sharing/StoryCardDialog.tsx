@@ -1247,7 +1247,7 @@ export default function StoryCardDialog({
             )}
             data-testid="story-card-mode-milestone"
           >
-            <Award size={14} /> Marco de leitura (50+)
+            <Award size={14} /> Marco de leitura (25+)
           </button>
         </div>
 
