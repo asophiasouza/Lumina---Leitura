@@ -26,7 +26,6 @@ export function getLevelTitle(level: number) {
   return LEVEL_TITLES[Math.min(level - 1, LEVEL_TITLES.length - 1)];
 }
 
-// Progress within the current rung (floor → next target); full once the top level is reached.
 export function rungProgress(theme: ChallengeTheme) {
   if (theme.next_target === null) return 100;
   return Math.round(((theme.completed - theme.level_floor) / (theme.next_target - theme.level_floor)) * 100);
@@ -139,3 +138,5 @@ export default function Challenges() {
           {isLoading ? <p className="text-sm text-muted-foreground" data-testid="challenges-loading">Carregando desafios...</p> : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="challenge-themes-grid">
               {data?.themes.map((theme) => (
+                <ThemeCard key={theme.id} theme={theme} levels={data.levels} featured={theme.id === data.featured_id} onFeature={() => feature.mutate(theme.id)} onDelete={() => remove.mutate(theme.id)} />
+              ))}
