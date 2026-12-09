@@ -1281,29 +1281,25 @@ export default function StoryCardDialog({
             </div>
 
             <div className="space-y-5">
-              <div>
-                <p className="text-sm font-bold">Marco conquistado</p>
+             <div>
+                <p className="text-sm font-bold">Último marco conquistado</p>
                 {unlockedMilestones.length > 0 ? (
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {unlockedMilestones.map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => setMilestone(m)}
-                        className={cn(
-                          "rounded-full border px-3.5 py-1.5 text-xs font-bold transition",
-                          milestone === m
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : "border-border bg-background hover:bg-secondary",
-                        )}
-                      >
-                        {m} livros
-                      </button>
-                    ))}
+                  <div className="mt-2 flex items-center justify-between rounded-xl border border-primary/30 bg-primary/5 px-4 py-3">
+                    <div>
+                      <p className="font-serif text-lg font-black leading-none text-primary">
+                        {milestone} livros concluídos
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {milestone + 10 - computedFinished === 1 ? "Falta" : "Faltam"}{" "}
+                        <strong>{milestone + 10 - computedFinished}</strong> para o marco de {milestone + 10} livros
+                      </p>
+                    </div>
+                    <Award size={20} className="shrink-0 text-primary" />
                   </div>
                 ) : (
                   <p className="mt-1.5 rounded-xl border border-border bg-secondary/40 p-3 text-xs text-muted-foreground">
-                    Você tem <strong>{computedFinished}</strong> {computedFinished === 1 ? "livro concluído" : "livros concluídos"}. Complete{" "}
+                    Você tem <strong>{computedFinished}</strong>{" "}
+                    {computedFinished === 1 ? "livro concluído" : "livros concluídos"}. Complete{" "}
                     <strong>{10 - computedFinished}</strong> para desbloquear seu primeiro marco oficial (prévia de 10 livros abaixo).
                   </p>
                 )}
