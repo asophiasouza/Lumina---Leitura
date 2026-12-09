@@ -172,4 +172,135 @@ export default function Challenges() {
           <h1 className="mt-2 font-serif text-4xl font-black" data-testid="challenges-title">
             Cada tema, uma escada de leituras.
           </h1>
-          <p className="mt-2 max-w-2xl text-muted-foreground" data-testid="challenges-description
+          <p className="mt-2 max-w-2xl text-muted-foreground" data-testid="challenges-description">
+            Marque os temas de cada livro na estante. Quando ele for concluído, conta para subir o nível:{" "}
+            {data?.levels.join(" → ") ?? "1 → 3 → 7 → 12 → 20"} livros. Seu histórico inteiro conta, e os níveis nunca zeram.
+          </p>
+        </section>
+
+        {featured && data && (
+          <Card
+            className="overflow-hidden border-0 shadow-[8px_8px_0_var(--ink)]"
+            style={{ backgroundColor: `color-mix(in oklch, ${featured.accent} 16%, var(--card))` }}
+            data-testid="featured-challenge-card"
+          >
+            <CardContent className="grid gap-8 p-7 sm:p-10 md:grid-cols-[1fr_auto] md:items-center">
+              <div>
+                <p className="flex items-center gap-2 text-sm font-bold" data-testid="featured-challenge-badge">
+                  <Sparkles size={16} style={{ color: featured.accent }} /> Tema em destaque
+                </p>
+                <h2 className="mt-3 font-serif text-4xl font-black" data-testid="featured-challenge-name">
+                  {featured.name}
+                </h2>
+                <p className="mt-2 text-muted-foreground" data-testid="featured-challenge-copy">
+                  {featured.next_target === null
+                    ? "Você alcançou o título Mestre Lumina neste tema."
+                    : `${featured.completed} de ${featured.next_target} livros para ${getLevelTitle(featured.level + 1)}.`}
+                </p>
+                <div className="mt-6 max-w-md">
+                  <LevelLadder theme={featured} levels={data.levels} size="lg" />
+                </div>
+              </div>
+              <div
+                className="grid size-40 place-items-center rounded-full border-[10px] bg-background/60 px-3"
+                style={{ borderColor: featured.accent }}
+                data-testid="featured-challenge-level"
+              >
+                <div className="text-center">
+                  <Trophy className="mx-auto" size={20} style={{ color: featured.accent }} />
+                  <p className="font-serif text-3xl font-black leading-none">{featured.level}</p>
+                  <p className="mt-1 text-[10px] font-bold uppercase leading-tight tracking-wider">
+                    {featured.level === 0 ? "nível" : getLevelTitle(featured.level)}
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        <section className="space-y-4" data-testid="challenge-themes-section">
+          <div className="flex items-end justify-between gap-3">
+            <h2 className="font-serif text-2xl font-bold" data-testid="challenge-themes-title">
+              Todos os temas
+            </h2>
+            <p className="text-sm font-semibold text-muted-foreground" data-testid="challenge-total-levels">
+              {totalLevels} níveis conquistados
+            </p>
+          </div>
+          {isLoading ? (
+            <p className="text-sm text-muted-foreground" data-testid="challenges-loading">
+              Carregando desafios...
+            </p>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="challenge-themes-grid">
+              {data?.themes.map((theme) => (
+                <ThemeCard
+                  key={theme.id}
+                  theme={theme}
+                  levels={data.levels}
+                  featured={theme.id === data.featured_id}
+                  onFeature={() => feature.mutate(theme.id)}
+                  onDelete={() => remove.mutate(theme.id)}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section data-testid="create-theme-section">
+          <Card className="border-border/70 bg-card">
+            <CardContent className="space-y-4 p-6">
+              <div>
+                <h2 className="font-serif text-2xl font-bold">Criar tema personalizado</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Monte um desafio com o assunto que você quiser acompanhar na sua estante.
+                </p>
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!name.trim() || create.isPending) return;
+                  create.mutate();
+                }}
+                className="flex flex-col gap-4 sm:flex-row sm:items-center"
+                data-testid="create-theme-form"
+              >
+                <Input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Ex.: Clássicos russos, Ficção científica..."
+                  className="sm:max-w-sm"
+                  data-testid="create-theme-input"
+                />
+                <div className="flex items-center gap-2" data-testid="create-theme-colors">
+                  {ACCENTS.map((color) => (
+                    <button
+                      key={color}
+                      type="button"
+                      onClick={() => setAccent(color)}
+                      className={cn(
+                        "size-7 rounded-full transition-transform hover:scale-110",
+                        accent === color && "ring-2 ring-foreground ring-offset-2 ring-offset-card",
+                      )}
+                      style={{ backgroundColor: color }}
+                      aria-label={`Cor ${color}`}
+                      aria-pressed={accent === color}
+                    />
+                  ))}
+                </div>
+                <Button
+                  type="submit"
+                  disabled={!name.trim() || create.isPending}
+                  className="shrink-0 sm:ml-auto"
+                  data-testid="create-theme-submit"
+                >
+                  <Plus size={16} /> Criar tema
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+        </section>
+      </div>
+    </AppShell>
+  );
+}
