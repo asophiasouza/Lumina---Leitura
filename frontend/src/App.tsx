@@ -139,6 +139,22 @@ export default function App() {
             </Protected>
           }
         />
+                <Route
+          path="/clubs"
+          element={
+            <Protected>
+              <Clubs />
+            </Protected>
+          }
+        />
+        <Route
+          path="/clubs/:clubId"
+          element={
+            <Protected>
+              <ClubRoom />
+            </Protected>
+          }
+        />
         <Route
           path="/challenges"
           element={
