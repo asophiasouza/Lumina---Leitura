@@ -19,6 +19,7 @@ from routers.books import router as books_router
 from routers.quotes import router as quotes_router
 from routers.challenges import router as challenges_router
 from routers.covers import router as covers_router
+from routers.clubs import router as clubs_router
 
 
 ROOT_DIR = Path(__file__).parent
@@ -76,6 +77,8 @@ api_router.include_router(books_router)
 api_router.include_router(quotes_router)
 api_router.include_router(challenges_router)
 api_router.include_router(covers_router)
+api_router.include_router(clubs_router)
+
 
 # Include Clerk first, and the main API router last so all nested routes are served.
 app.include_router(clerk_router)
