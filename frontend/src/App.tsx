@@ -6,6 +6,7 @@ import ClerkAuthProvider from "@/components/auth/ClerkAuthProvider";
 import { LuminaMark } from "@/components/layout/LuminaLogo";
 import Dashboard from "@/pages/Dashboard";
 import Library from "@/pages/Library";
+import BookUniverse from "@/pages/BookUniverse";
 import Challenges from "@/pages/Challenges";
 import Quotes from "@/pages/Quotes";
 
@@ -99,7 +100,6 @@ function Root() {
   return isSignedIn ? <Dashboard /> : <Welcome />;
 }
 
-// One <Route> per page in src/pages; BrowserRouter already wraps this in main.tsx.
 export default function App() {
   return (
     <ClerkAuthProvider>
@@ -126,6 +126,14 @@ export default function App() {
           element={
             <Protected>
               <Library />
+            </Protected>
+          }
+        />
+        <Route
+          path="/library/:bookId"
+          element={
+            <Protected>
+              <BookUniverse />
             </Protected>
           }
         />
