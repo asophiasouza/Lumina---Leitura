@@ -14,7 +14,17 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from clerk_auth import require_user
 from lib.db import db
-from models.books import Book, BookCreate, BookUpdate, GoogleBookImport, GoogleBookResult, GoogleBooksSearchResponse, ProgressUpdate
+from models.books import (
+    Book,
+    BookCreate,
+    BookUniverse,
+    BookUniverseUpdate,
+    BookUpdate,
+    GoogleBookImport,
+    GoogleBookResult,
+    GoogleBooksSearchResponse,
+    ProgressUpdate,
+)
 
 router = APIRouter(prefix="/books", tags=["books"])
 GOOGLE_URL = "https://www.googleapis.com/books/v1/volumes"
@@ -140,11 +150,8 @@ async def google_request(path: str = "", params: dict[str, Any] | None = None) -
     key = (os.environ.get("GOOGLE_BOOKS_API_KEY") or "").strip()
     if key:
         request_params["key"] = key
-    # Cloud egress may not expose a geolocatable client IP. Google Books uses
-    # this ISO-3166 country hint for geographically restricted volumes.
     request_params["country"] = GOOGLE_BOOKS_COUNTRY
     if path:
-        # Single-volume responses have no top-level `items`; the list mask makes Google answer 400.
         request_params["fields"] = VOLUME_FIELDS
     else:
         request_params["maxResults"] = min(int(request_params.get("maxResults", SEARCH_LIMIT)), 20)
@@ -253,7 +260,6 @@ async def search_google_books(q: str = Query(min_length=2, max_length=120), user
         ol_ok = True
 
     if not google_ok and not ol_ok:
-        # A provider outage still leaves the user's own saved shelf useful.
         rows = await db.books.find({"user_id": user["user_id"]}, {"_id": 0}).sort("updated_at", -1).limit(8).to_list(8)
         saved_items = [
             GoogleBookResult(
@@ -339,6 +345,48 @@ async def create_book(payload: BookCreate, user: dict = Depends(require_user)):
     return book
 
 
+@router.get("/{book_id}", response_model=Book)
+async def get_book(book_id: str, user: dict = Depends(require_user)):
+    existing = await db.books.find_one({"id": book_id, "user_id": user["user_id"]}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Livro não encontrado")
+    return book_from_doc(existing)
+
+
+@router.get("/{book_id}/universe", response_model=BookUniverse)
+async def get_book_universe(book_id: str, user: dict = Depends(require_user)):
+    existing_book = await db.books.find_one({"id": book_id, "user_id": user["user_id"]}, {"_id": 0, "id": 1})
+    if not existing_book:
+        raise HTTPException(status_code=404, detail="Livro não encontrado")
+    doc = await db.book_universes.find_one({"book_id": book_id, "user_id": user["user_id"]}, {"_id": 0})
+    if not doc:
+        return BookUniverse(book_id=book_id, user_id=user["user_id"])
+    if isinstance(doc.get("updated_at"), datetime) and doc["updated_at"].tzinfo is None:
+        doc["updated_at"] = doc["updated_at"].replace(tzinfo=timezone.utc)
+    return BookUniverse(**doc)
+
+
+@router.put("/{book_id}/universe", response_model=BookUniverse)
+async def update_book_universe(book_id: str, payload: BookUniverseUpdate, user: dict = Depends(require_user)):
+    existing_book = await db.books.find_one({"id": book_id, "user_id": user["user_id"]}, {"_id": 0, "id": 1})
+    if not existing_book:
+        raise HTTPException(status_code=404, detail="Livro não encontrado")
+    universe = BookUniverse(
+        book_id=book_id,
+        user_id=user["user_id"],
+        aesthetics=payload.aesthetics,
+        soundtrack=payload.soundtrack,
+        vibe_notes=payload.vibe_notes,
+        updated_at=datetime.now(timezone.utc),
+    )
+    await db.book_universes.replace_one(
+        {"book_id": book_id, "user_id": user["user_id"]},
+        universe.model_dump(),
+        upsert=True,
+    )
+    return universe
+
+
 @router.patch("/{book_id}", response_model=Book)
 async def update_book(book_id: str, payload: BookUpdate, user: dict = Depends(require_user)):
     existing = await db.books.find_one({"id": book_id, "user_id": user["user_id"]}, {"_id": 0})
@@ -361,6 +409,4 @@ async def delete_book(book_id: str, user: dict = Depends(require_user)):
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Livro não encontrado")
     await db.quotes.delete_many({"book_id": book_id, "user_id": user["user_id"]})
-    if result.deleted_count == 0:
-        raise HTTPException(status_code=404, detail="Livro não encontrado")
-    await db.quotes.delete_many({"book_id": book_id, "user_id": user["user_id"]})
+    await db.book_universes.delete_many({"book_id": book_id, "user_id": user["user_id"]})
