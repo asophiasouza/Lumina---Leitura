@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, Layers, LoaderCircle, Pencil, Plus, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { apiDelete, apiGet, apiPost } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -13,7 +14,6 @@ import AppShell from "@/components/layout/AppShell";
 import ProgressControl from "@/components/books/ProgressControl";
 import BookshelfView from "@/components/books/BookshelfView";
 import DeleteBookDialog from "@/components/books/DeleteBookDialog";
-import { useSearchParams } from "react-router-dom";
 
 const statusLabel: Record<BookStatus, string> = {
   unread: "Quero ler",
@@ -26,7 +26,15 @@ const statusStyle: Record<BookStatus, string> = {
   finished: "bg-emerald-100 text-emerald-950 border-emerald-300",
 };
 
-function Cover({ book, result }: { book?: Book; result?: GoogleBookResult }) {
+function Cover({
+  book,
+  result,
+  interactive = false,
+}: {
+  book?: Book;
+  result?: GoogleBookResult;
+  interactive?: boolean;
+}) {
   const title = book?.title || result?.title || "Livro";
   const cover = book?.cover_url || result?.cover_url;
   const [failed, setFailed] = useState(false);
@@ -35,18 +43,20 @@ function Cover({ book, result }: { book?: Book; result?: GoogleBookResult }) {
     setFailed(false);
   }, [cover]);
 
+  const hoverEffect = interactive ? "transition duration-300 group-hover/cover:scale-[1.04]" : "";
+
   return cover && !failed ? (
     <img
       src={cover}
       alt={`Capa de ${title}`}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
-      className="h-52 w-full rounded-xl object-cover"
+      className={`h-52 w-full rounded-xl object-cover ${hoverEffect}`}
       data-testid={`library-cover-${book?.id || result?.volume_id}`}
     />
   ) : (
     <div
-      className="grid h-52 w-full place-items-center rounded-xl bg-[var(--lavender)] p-4 text-center font-serif text-xl font-black"
+      className={`grid h-52 w-full place-items-center rounded-xl bg-[var(--lavender)] p-4 text-center font-serif text-xl font-black ${hoverEffect}`}
       data-testid={`library-cover-fallback-${book?.id || result?.volume_id}`}
     >
       {title}
@@ -55,6 +65,7 @@ function Cover({ book, result }: { book?: Book; result?: GoogleBookResult }) {
 }
 
 export default function Library() {
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [open, setOpen] = useState(params.get("add") === "1");
   const [status, setStatus] = useState<BookStatus | "all">("all");
@@ -260,7 +271,7 @@ export default function Library() {
             </CardContent>
           </Card>
         ) : view === "shelf" ? (
-          <BookshelfView books={visibleBooks} onOpen={setEditing} />
+          <BookshelfView books={visibleBooks} onOpen={(book) => navigate(`/library/${book.id}`)} />
         ) : (
           <div
             className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5"
@@ -273,11 +284,17 @@ export default function Library() {
                 data-testid={`book-card-${book.id}`}
               >
                 <CardContent className="relative space-y-3 p-3">
-                  <Cover book={book} />
+                  <Link
+                    to={`/library/${book.id}`}
+                    className="group/cover block overflow-hidden rounded-xl focus:outline-none focus:ring-2 focus:ring-primary"
+                    aria-label={`Abrir universo de ${book.title}`}
+                  >
+                    <Cover book={book} interactive />
+                  </Link>
                   <button
                     type="button"
                     onClick={() => setEditing(book)}
-                    className="absolute right-5 top-5 grid size-8 place-items-center rounded-full bg-background/90 shadow-md backdrop-blur transition-[transform,background-color] hover:scale-105 hover:bg-background"
+                    className="absolute right-5 top-5 z-10 grid size-8 place-items-center rounded-full bg-background/90 shadow-md backdrop-blur transition-[transform,background-color] hover:scale-105 hover:bg-background"
                     aria-label={`Editar ${book.title}`}
                     data-testid={`book-edit-${book.id}`}
                   >
@@ -286,7 +303,7 @@ export default function Library() {
                   <button
                     type="button"
                     onClick={() => setToDelete(book)}
-                    className="absolute right-14 top-5 grid size-8 place-items-center rounded-full bg-background/90 shadow-md backdrop-blur transition-[transform,background-color] hover:scale-105 hover:bg-background"
+                    className="absolute right-14 top-5 z-10 grid size-8 place-items-center rounded-full bg-background/90 shadow-md backdrop-blur transition-[transform,background-color] hover:scale-105 hover:bg-background"
                     aria-label={`Excluir ${book.title}`}
                     data-testid={`book-delete-${book.id}`}
                   >
