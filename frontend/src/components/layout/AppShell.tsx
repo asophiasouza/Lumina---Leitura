@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
-import { CircleUserRound, LayoutDashboard, LibraryBig, Moon, Quote, Sun, Trophy } from "lucide-react";
+import { CircleUserRound, LayoutDashboard, LibraryBig, Moon, Quote, Sun, Trophy, Users } from "lucide-react";
 import { UserButton, useUser } from "@clerk/react";
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -8,16 +8,29 @@ import { LuminaMark } from "@/components/layout/LuminaLogo";
 const links = [
   { to: "/", label: "Painel", icon: LayoutDashboard, testId: "nav-dashboard-link" },
   { to: "/library", label: "Minha estante", icon: LibraryBig, testId: "nav-library-link" },
+  { to: "/clubs", label: "Clubes", icon: Users, testId: "nav-clubs-link" },
   { to: "/challenges", label: "Desafios", icon: Trophy, testId: "nav-challenges-link" },
   { to: "/quotes", label: "Citações", icon: Quote, testId: "nav-quotes-link" },
 ];
 
+function isActive(pathname: string, to: string) {
+  return to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`);
+}
+
 export default function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const { user } = useUser();
-  const [dark, setDark] = useState(false);
+  const [dark, setDark] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return (
+      localStorage.getItem("lumina-theme") === "dark" ||
+      document.documentElement.classList.contains("dark")
+    );
+  });
+
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
+    localStorage.setItem("lumina-theme", dark ? "dark" : "light");
   }, [dark]);
 
   return (
@@ -41,7 +54,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
                 data-testid={testId}
                 className={cn(
                   "flex items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold transition hover:-translate-y-0.5 hover:bg-secondary",
-                  location.pathname === to && "bg-secondary text-primary",
+                  isActive(location.pathname, to) && "bg-secondary text-primary",
                 )}
               >
                 <Icon size={16} /> {label}
@@ -76,7 +89,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         {children}
       </main>
       <nav
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-border bg-background/95 px-2 py-2 backdrop-blur-xl lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-background/95 px-2 py-2 backdrop-blur-xl lg:hidden"
         data-testid="mobile-navigation"
       >
         {links.map(({ to, label, icon: Icon, testId }) => (
@@ -86,7 +99,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             data-testid={`${testId}-mobile`}
             className={cn(
               "flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-bold",
-              location.pathname === to ? "text-primary" : "text-muted-foreground",
+              isActive(location.pathname, to) ? "text-primary" : "text-muted-foreground",
             )}
           >
             <Icon size={17} />
