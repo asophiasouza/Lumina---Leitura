@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, field_validator
 
 BookStatus = Literal["unread", "reading", "finished"]
 MAX_COVER_LENGTH = 500_000  # ~375 KB em imagem base64
+MAX_AESTHETIC_LENGTH = 450_000  # ~335 KB em imagem base64
 MAX_REVIEW_LENGTH = 1000
 
 
@@ -35,6 +36,15 @@ def validate_review(value: str | None) -> str | None:
     if len(cleaned) > MAX_REVIEW_LENGTH:
         raise ValueError("A resenha pode ter no máximo 1000 caracteres")
     return cleaned
+
+
+def validate_optional_text(value: str | None, max_length: int) -> str | None:
+    if not value:
+        return None
+    cleaned = value.strip()
+    if not cleaned:
+        return None
+    return cleaned[:max_length]
 
 
 class BookBase(BaseModel):
@@ -105,6 +115,80 @@ class Book(BookBase):
     user_id: str
     progress: float = 0
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class AestheticImage(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    image_url: str
+    caption: str | None = Field(default=None, max_length=160)
+
+    @field_validator("image_url")
+    @classmethod
+    def check_image_url(cls, value: str) -> str:
+        cleaned = (value or "").strip()
+        if cleaned.lower().startswith("http://"):
+            cleaned = f"https://{cleaned[7:]}"
+        elif cleaned.startswith("//"):
+            cleaned = f"https:{cleaned}"
+        if not (cleaned.startswith("https://") or cleaned.startswith("data:image/")):
+            raise ValueError("A imagem de aesthetic deve ser válida")
+        if len(cleaned) > MAX_AESTHETIC_LENGTH:
+            raise ValueError("A imagem de aesthetic é muito grande")
+        return cleaned
+
+    @field_validator("caption")
+    @classmethod
+    def clean_caption(cls, value: str | None) -> str | None:
+        return validate_optional_text(value, 160)
+
+
+class SoundtrackItem(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    title: str = Field(min_length=1, max_length=120)
+    url: str = Field(min_length=5, max_length=500)
+    note: str | None = Field(default=None, max_length=160)
+
+    @field_validator("title")
+    @classmethod
+    def clean_title(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Informe um nome para a música ou playlist")
+        return cleaned
+
+    @field_validator("url")
+    @classmethod
+    def check_url(cls, value: str) -> str:
+        cleaned = value.strip()
+        if cleaned.lower().startswith("http://"):
+            cleaned = f"https://{cleaned[7:]}"
+        elif not cleaned.lower().startswith("https://"):
+            cleaned = f"https://{cleaned}"
+        if len(cleaned) > 500 or "." not in cleaned:
+            raise ValueError("Informe um link válido para a música ou playlist")
+        return cleaned
+
+    @field_validator("note")
+    @classmethod
+    def clean_note(cls, value: str | None) -> str | None:
+        return validate_optional_text(value, 160)
+
+
+class BookUniverseUpdate(BaseModel):
+    aesthetics: list[AestheticImage] = Field(default_factory=list, max_length=16)
+    soundtrack: list[SoundtrackItem] = Field(default_factory=list, max_length=12)
+    vibe_notes: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("vibe_notes")
+    @classmethod
+    def clean_vibe_notes(cls, value: str | None) -> str | None:
+        return validate_optional_text(value, 2000)
+
+
+class BookUniverse(BookUniverseUpdate):
+    book_id: str
+    user_id: str
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
