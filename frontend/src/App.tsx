@@ -7,6 +7,8 @@ import { LuminaMark } from "@/components/layout/LuminaLogo";
 import Dashboard from "@/pages/Dashboard";
 import Library from "@/pages/Library";
 import BookUniverse from "@/pages/BookUniverse";
+import Clubs from "@/pages/Clubs";
+import ClubRoom from "@/pages/ClubRoom";
 import Challenges from "@/pages/Challenges";
 import Quotes from "@/pages/Quotes";
 
