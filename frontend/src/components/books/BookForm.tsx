@@ -1,13 +1,13 @@
 import { type ChangeEvent, useEffect, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
-import { apiPatch, apiPost } from "@/lib/api";
+import { apiGet, apiPatch, apiPost } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import ThemeTagPicker from "@/components/books/ThemeTagPicker";
-import type { Book, BookDraft, BookStatus } from "@/lib/types";
+import type { Book, BookDraft, BookStatus, CustomShelf } from "@/lib/types";
 
 const MAX_REVIEW_LENGTH = 1000;
 
@@ -20,6 +20,8 @@ const EMPTY: BookDraft = {
   status: "unread",
   challenge_tags: [],
   review: "",
+  reading_year: null,
+  shelf: null,
 };
 
 function compressImageToDataUrl(file: File, maxWidth = 420, maxHeight = 640, quality = 0.82): Promise<string> {
@@ -57,7 +59,7 @@ function compressImageToDataUrl(file: File, maxWidth = 420, maxHeight = 640, qua
   });
 }
 
-// Create (no `book`) or edit an existing book, including cover, review, and challenge tags.
+// Create (no `book`) or edit an existing book, including cover, review, reading year, shelf, and challenge tags.
 export default function BookForm({ book, onDone }: { book?: Book; onDone: () => void }) {
   const client = useQueryClient();
   const [draft, setDraft] = useState<BookDraft>(
@@ -71,6 +73,8 @@ export default function BookForm({ book, onDone }: { book?: Book; onDone: () => 
           status: book.status,
           challenge_tags: book.challenge_tags ?? [],
           review: book.review ?? "",
+          reading_year: book.reading_year ?? null,
+          shelf: book.shelf ?? null,
         }
       : EMPTY,
   );
@@ -80,6 +84,12 @@ export default function BookForm({ book, onDone }: { book?: Book; onDone: () => 
   const [coverError, setCoverError] = useState("");
   const [previewFailed, setPreviewFailed] = useState(false);
 
+  const customShelvesQuery = useQuery({
+    queryKey: ["custom-shelves"],
+    queryFn: () => apiGet<CustomShelf[]>("/books/shelves"),
+  });
+  const customShelves = customShelvesQuery.data || [];
+
   useEffect(() => {
     setPreviewFailed(false);
   }, [draft.cover_url]);
@@ -88,6 +98,8 @@ export default function BookForm({ book, onDone }: { book?: Book; onDone: () => 
   const isDataUrl = Boolean(draft.cover_url?.startsWith("data:image/"));
   const reviewText = draft.review ?? "";
   const showReviewField = draft.status === "finished" || reviewText.trim().length > 0;
+  const currentShelfMissing =
+    Boolean(draft.shelf) && !customShelves.some((item) => item.name === draft.shelf);
 
   const mutation = useMutation({
     mutationFn: () => {
@@ -95,6 +107,8 @@ export default function BookForm({ book, onDone }: { book?: Book; onDone: () => 
         ...draft,
         cover_url: (draft.cover_url ?? "").trim(),
         review: reviewText.trim(),
+        reading_year: draft.reading_year ?? null,
+        shelf: (draft.shelf ?? "").trim() || null,
       };
       return book ? apiPatch<Book>(`/books/${book.id}`, payload) : apiPost<Book>("/books", payload);
     },
@@ -131,6 +145,14 @@ export default function BookForm({ book, onDone }: { book?: Book; onDone: () => 
       className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault();
+        if (
+          draft.reading_year !== null &&
+          draft.reading_year !== undefined &&
+          (!Number.isInteger(draft.reading_year) || draft.reading_year < 1900 || draft.reading_year > 2100)
+        ) {
+          toast.error("Informe um ano de leitura válido entre 1900 e 2100.");
+          return;
+        }
         mutation.mutate();
       }}
       data-testid={`${prefix}-book-form`}
@@ -160,7 +182,7 @@ export default function BookForm({ book, onDone }: { book?: Book; onDone: () => 
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <span className="text-sm font-bold">Capa do livro</span>
-          <div className="flex overflow-hidden rounded-lg border border-input bg-background text-xs font-semibold">
+          <div className="flex overflow-hidden rounded-[6px] border border-input bg-background text-xs font-semibold">
             <button
               type="button"
               onClick={() => {
@@ -206,7 +228,7 @@ export default function BookForm({ book, onDone }: { book?: Book; onDone: () => 
             type="file"
             accept="image/*"
             onChange={handleFileChange}
-            className="cursor-pointer file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-2.5 file:py-1 file:text-xs file:font-semibold"
+            className="cursor-pointer file:mr-3 file:rounded-[4px] file:border-0 file:bg-secondary file:px-2.5 file:py-1 file:text-xs file:font-semibold"
             data-testid={`${prefix}-cover-file-input`}
           />
         )}
@@ -214,17 +236,17 @@ export default function BookForm({ book, onDone }: { book?: Book; onDone: () => 
         {coverError && <p className="text-xs font-medium text-destructive">{coverError}</p>}
 
         {draft.cover_url && (
-          <div className="flex items-center gap-3 rounded-lg border border-border bg-secondary/40 p-2">
+          <div className="flex items-center gap-3 rounded-[6px] border border-border bg-secondary/40 p-2">
             {!previewFailed ? (
               <img
                 src={draft.cover_url}
                 alt="Prévia da capa"
                 referrerPolicy="no-referrer"
                 onError={() => setPreviewFailed(true)}
-                className="h-20 w-14 shrink-0 rounded-md object-cover"
+                className="h-20 w-14 shrink-0 rounded-[4px] object-cover"
               />
             ) : (
-              <div className="grid h-20 w-14 shrink-0 place-items-center rounded-md bg-destructive/10 px-1 text-center text-[10px] font-semibold text-destructive">
+              <div className="grid h-20 w-14 shrink-0 place-items-center rounded-[4px] bg-destructive/10 px-1 text-center text-[10px] font-semibold text-destructive">
                 Imagem inválida
               </div>
             )}
@@ -272,17 +294,66 @@ export default function BookForm({ book, onDone }: { book?: Book; onDone: () => 
         </label>
       </div>
 
+      <div className="grid grid-cols-2 gap-3">
+        <label className="block text-sm font-bold">
+          Status
+          <select
+            value={draft.status}
+            onChange={(event) => {
+              const nextStatus = event.target.value as BookStatus;
+              setDraft((prev) => ({
+                ...prev,
+                status: nextStatus,
+                reading_year:
+                  nextStatus === "finished" && !prev.reading_year
+                    ? new Date().getFullYear()
+                    : prev.reading_year,
+              }));
+            }}
+            className="mt-1 h-9 w-full rounded-[6px] border border-input bg-background px-3 text-sm font-normal"
+            data-testid={`${prefix}-status-select`}
+          >
+            <option value="unread">Quero ler</option>
+            <option value="reading">Lendo agora</option>
+            <option value="finished">Concluído</option>
+          </select>
+        </label>
+
+        <label className="block text-sm font-bold">
+          Ano de leitura
+          <Input
+            type="number"
+            min={1900}
+            max={2100}
+            value={draft.reading_year ?? ""}
+            onChange={(event) =>
+              setDraft({
+                ...draft,
+                reading_year: event.target.value ? Number(event.target.value) : null,
+              })
+            }
+            placeholder="Ex.: 2026"
+            className="mt-1 font-normal"
+            data-testid={`${prefix}-reading-year-input`}
+          />
+        </label>
+      </div>
+
       <label className="block text-sm font-bold">
-        Status
+        Prateleira personalizada
         <select
-          value={draft.status}
-          onChange={(event) => setDraft({ ...draft, status: event.target.value as BookStatus })}
-          className="mt-1 h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
-          data-testid={`${prefix}-status-select`}
+          value={draft.shelf ?? ""}
+          onChange={(event) => setDraft({ ...draft, shelf: event.target.value || null })}
+          className="mt-1 h-9 w-full rounded-[6px] border border-input bg-background px-3 text-sm font-normal"
+          data-testid={`${prefix}-shelf-select`}
         >
-          <option value="unread">Quero ler</option>
-          <option value="reading">Lendo agora</option>
-          <option value="finished">Concluído</option>
+          <option value="">Sem prateleira</option>
+          {currentShelfMissing && draft.shelf && <option value={draft.shelf}>{draft.shelf}</option>}
+          {customShelves.map((shelf) => (
+            <option key={shelf.id} value={shelf.name}>
+              {shelf.name}
+            </option>
+          ))}
         </select>
       </label>
 
