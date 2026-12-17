@@ -21,12 +21,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const { user } = useUser();
   const [dark, setDark] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return (
-      localStorage.getItem("lumina-theme") === "dark" ||
-      document.documentElement.classList.contains("dark")
-    );
+    if (typeof window === "undefined") return true;
+    return localStorage.getItem("lumina-theme") !== "light";
   });
+
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
