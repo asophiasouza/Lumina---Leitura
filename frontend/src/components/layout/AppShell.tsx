@@ -37,12 +37,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-svh bg-background text-foreground" data-testid="app-shell">
       <header className="sticky top-0 z-50 border-b border-border/80 bg-background/85 px-4 py-3.5 backdrop-blur-xl sm:px-8" data-testid="app-header">
         <div className="mx-auto flex max-w-7xl items-center gap-5">
-          <Link to="/" className="mr-auto flex items-center gap-2" data-testid="brand-home-link">
-            <span
-              className="grid size-9 rotate-[-5deg] place-items-center rounded-xl bg-[var(--marigold)] text-[var(--ink)] shadow-[4px_4px_0_var(--lavender)]"
-              data-testid="brand-mark"
-            >
-              <LuminaMark size={26} />
+          <Link to="/" className="mr-auto flex items-center gap-2.5 text-foreground" data-testid="brand-home-link">
+            <span className="inline-flex shrink-0 items-center text-foreground" data-testid="brand-mark">
+              <LuminaMark size={30} />
             </span>
             <span className="font-serif text-xl font-black tracking-tight" data-testid="brand-name">Lumina</span>
           </Link>
@@ -53,7 +50,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
                 to={to}
                 data-testid={testId}
                 className={cn(
-                  "flex items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold transition hover:-translate-y-0.5 hover:bg-secondary",
+                  "flex items-center gap-2 rounded-[6px] px-3 py-1.5 text-sm font-semibold transition-colors hover:bg-secondary/80",
                   isActive(location.pathname, to) && "bg-secondary text-primary",
                 )}
               >
@@ -63,7 +60,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           </nav>
           <Link
             to="/library?add=1"
-            className="hidden rounded-full bg-primary px-4 py-2 text-sm font-bold text-primary-foreground shadow-[3px_3px_0_var(--lavender)] transition hover:-translate-y-0.5 hover:shadow-[5px_5px_0_var(--lavender)] sm:inline-flex"
+            className="hidden items-center rounded-[6px] bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 sm:inline-flex"
             data-testid="nav-add-book-button"
           >
             + Adicionar livro
@@ -71,7 +68,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <button
             type="button"
             onClick={() => setDark((value) => !value)}
-            className="grid size-9 place-items-center rounded-full border border-border transition hover:rotate-12 hover:bg-secondary"
+            className="grid size-9 place-items-center rounded-[6px] border border-border text-foreground transition-colors hover:bg-secondary"
             data-testid="theme-toggle-button"
             aria-label="Alternar tema"
           >
@@ -98,7 +95,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             to={to}
             data-testid={`${testId}-mobile`}
             className={cn(
-              "flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] font-bold",
+              "flex flex-col items-center gap-1 rounded-[6px] py-2 text-[10px] font-bold",
               isActive(location.pathname, to) ? "text-primary" : "text-muted-foreground",
             )}
           >
