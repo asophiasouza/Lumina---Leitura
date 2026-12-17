@@ -57,6 +57,9 @@ class BookBase(BaseModel):
     current_page: int = Field(default=0, ge=0)
     challenge_tags: list[str] = Field(default_factory=list, max_length=20)
     review: str | None = None
+    reading_year: int | None = Field(default=None, ge=1900, le=2100)
+    shelf: str | None = Field(default=None, max_length=60)
+    shelf_order: int = Field(default=0, ge=0)
 
     @field_validator("cover_url")
     @classmethod
@@ -67,6 +70,11 @@ class BookBase(BaseModel):
     @classmethod
     def check_review(cls, value: str | None) -> str | None:
         return validate_review(value)
+
+    @field_validator("shelf")
+    @classmethod
+    def clean_shelf(cls, value: str | None) -> str | None:
+        return validate_optional_text(value, 60)
 
     @field_validator("challenge_tags")
     @classmethod
@@ -93,6 +101,9 @@ class BookUpdate(BaseModel):
     current_page: int | None = Field(default=None, ge=0)
     challenge_tags: list[str] | None = Field(default=None, max_length=20)
     review: str | None = None
+    reading_year: int | None = Field(default=None, ge=1900, le=2100)
+    shelf: str | None = Field(default=None, max_length=60)
+    shelf_order: int | None = Field(default=None, ge=0)
 
     @field_validator("cover_url")
     @classmethod
@@ -103,6 +114,11 @@ class BookUpdate(BaseModel):
     @classmethod
     def check_review(cls, value: str | None) -> str | None:
         return validate_review(value)
+
+    @field_validator("shelf")
+    @classmethod
+    def clean_shelf(cls, value: str | None) -> str | None:
+        return validate_optional_text(value, 60)
 
     @field_validator("challenge_tags")
     @classmethod
@@ -116,6 +132,48 @@ class Book(BookBase):
     progress: float = 0
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class CustomShelfCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Informe um nome para a prateleira")
+        return cleaned[:60]
+
+
+class CustomShelf(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    name: str
+    order: int = 0
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class BookReorderItem(BaseModel):
+    book_id: str = Field(min_length=1, max_length=100)
+    shelf_order: int = Field(ge=0)
+    reading_year: int | None = Field(default=None, ge=1900, le=2100)
+    genre: str | None = Field(default=None, max_length=80)
+    shelf: str | None = Field(default=None, max_length=60)
+
+    @field_validator("shelf")
+    @classmethod
+    def clean_shelf(cls, value: str | None) -> str | None:
+        return validate_optional_text(value, 60)
+
+    @field_validator("genre")
+    @classmethod
+    def clean_genre(cls, value: str | None) -> str | None:
+        return validate_optional_text(value, 80)
+
+
+class BookReorderRequest(BaseModel):
+    items: list[BookReorderItem] = Field(min_length=1, max_length=500)
 
 
 class AestheticImage(BaseModel):
