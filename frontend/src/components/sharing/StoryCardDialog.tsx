@@ -196,24 +196,24 @@ function getCardLayout(quote: string, orientation: Orientation): CardLayout {
   if (orientation === "horizontal") {
     if (effectiveLen === 0) {
       return {
-        padX: 116,
-        padY: 96,
-        gap: 60,
-        colGap: 92,
+        padX: 96,
+        padY: 64,
+        gap: 64,
+        colGap: 88,
         headerGap: 0,
-        coverW: 520,
-        coverH: 780,
-        coverRadius: 28,
-        titleSize: 72,
-        titleLineH: 80,
-        authorSize: 38,
-        authorGap: 16,
-        percentSize: 64,
-        pagesSize: 44,
-        progressHeaderGap: 20,
-        barH: 20,
-        quoteSize: 40,
-        quoteLineH: 56,
+        coverW: 600,
+        coverH: 900,
+        coverRadius: 30,
+        titleSize: 112,
+        titleLineH: 122,
+        authorSize: 58,
+        authorGap: 20,
+        percentSize: 96,
+        pagesSize: 62,
+        progressHeaderGap: 26,
+        barH: 30,
+        quoteSize: 48,
+        quoteLineH: 66,
         quoteFont: "serif",
         quoteItalic: true,
         quoteWeight: 600,
@@ -223,24 +223,24 @@ function getCardLayout(quote: string, orientation: Orientation): CardLayout {
 
     if (effectiveLen <= 180) {
       return {
-        padX: 116,
-        padY: 96,
+        padX: 96,
+        padY: 64,
         gap: 48,
-        colGap: 92,
+        colGap: 84,
         headerGap: 0,
-        coverW: 520,
-        coverH: 780,
+        coverW: 560,
+        coverH: 840,
         coverRadius: 28,
-        titleSize: 64,
-        titleLineH: 72,
-        authorSize: 34,
-        authorGap: 12,
-        percentSize: 58,
-        pagesSize: 42,
-        progressHeaderGap: 18,
-        barH: 18,
-        quoteSize: 40,
-        quoteLineH: 56,
+        titleSize: 92,
+        titleLineH: 100,
+        authorSize: 48,
+        authorGap: 14,
+        percentSize: 82,
+        pagesSize: 54,
+        progressHeaderGap: 22,
+        barH: 26,
+        quoteSize: 44,
+        quoteLineH: 60,
         quoteFont: "serif",
         quoteItalic: true,
         quoteWeight: 600,
@@ -249,24 +249,24 @@ function getCardLayout(quote: string, orientation: Orientation): CardLayout {
     }
 
     return {
-      padX: 112,
-      padY: 90,
-      gap: 38,
-      colGap: 88,
+      padX: 88,
+      padY: 60,
+      gap: 40,
+      colGap: 76,
       headerGap: 0,
-      coverW: 500,
-      coverH: 750,
+      coverW: 520,
+      coverH: 780,
       coverRadius: 26,
-      titleSize: 56,
-      titleLineH: 64,
-      authorSize: 32,
-      authorGap: 10,
-      percentSize: 52,
-      pagesSize: 38,
-      progressHeaderGap: 16,
-      barH: 18,
-      quoteSize: 33,
-      quoteLineH: 47,
+      titleSize: 78,
+      titleLineH: 86,
+      authorSize: 44,
+      authorGap: 12,
+      percentSize: 72,
+      pagesSize: 48,
+      progressHeaderGap: 18,
+      barH: 24,
+      quoteSize: 38,
+      quoteLineH: 52,
       quoteFont: "sans",
       quoteItalic: false,
       quoteWeight: 500,
@@ -578,7 +578,15 @@ function StoryCard({ book, cover, theme, showTitle, quote, orientation }: StoryC
 
   const progressElement = (
     <div style={{ width: "100%", ...shadow }} data-testid="story-card-progress">
-      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: layout.progressHeaderGap }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "baseline",
+          justifyContent: "space-between",
+          gap: 24,
+          marginBottom: layout.progressHeaderGap,
+        }}
+      >
         <span
           style={{
             fontFamily: "'Outfit Variable', system-ui, sans-serif",
@@ -587,11 +595,22 @@ function StoryCard({ book, cover, theme, showTitle, quote, orientation }: StoryC
             lineHeight: 1,
             letterSpacing: "-0.02em",
             fontVariantNumeric: "tabular-nums",
+            whiteSpace: "nowrap",
           }}
         >
           {progress}%
         </span>
-        <span style={{ fontSize: layout.pagesSize, fontWeight: 600, lineHeight: 1, color: theme.muted }}>{pagesLabel}</span>
+        <span
+          style={{
+            fontSize: layout.pagesSize,
+            fontWeight: 600,
+            lineHeight: 1,
+            color: theme.muted,
+            whiteSpace: "nowrap",
+          }}
+        >
+          {pagesLabel}
+        </span>
       </div>
       <div
         style={{
@@ -1253,7 +1272,7 @@ export default function StoryCardDialog({
           y += layout.authorGap;
           ctx.fillStyle = theme.muted;
           ctx.font = authorFont;
-          ctx.fillText(book.author, rightX, y);
+          ctx.fillText(book.author, rightX, y, rightW);
           y += layout.authorSize + layout.gap;
         }
 
@@ -1331,7 +1350,7 @@ export default function StoryCardDialog({
           y += layout.authorGap;
           ctx.fillStyle = theme.muted;
           ctx.font = authorFont;
-          ctx.fillText(book.author, cardW / 2, y);
+          ctx.fillText(book.author, cardW / 2, y, maxContentW);
           y += layout.authorSize;
         }
 
@@ -1783,7 +1802,7 @@ export default function StoryCardDialog({
     </div>
   );
 
-  const previewMaxWidth = orientation === "horizontal" ? 360 : 270;
+  const previewMaxWidth = orientation === "horizontal" ? 400 : 270;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -1835,7 +1854,7 @@ export default function StoryCardDialog({
         </div>
 
         {mode === "milestone" ? (
-          <div className={cn("grid gap-6", orientation === "horizontal" ? "md:grid-cols-[360px_1fr]" : "md:grid-cols-[270px_1fr]")}>
+          <div className={cn("grid gap-6", orientation === "horizontal" ? "md:grid-cols-[400px_1fr]" : "md:grid-cols-[270px_1fr]")}>
             <div className="w-full">
               <ScaledPreview
                 cardW={cardW}
@@ -1962,7 +1981,7 @@ export default function StoryCardDialog({
             Adicione um livro à estante para montar seu card.
           </p>
         ) : (
-          <div className={cn("grid gap-6", orientation === "horizontal" ? "md:grid-cols-[360px_1fr]" : "md:grid-cols-[270px_1fr]")}>
+          <div className={cn("grid gap-6", orientation === "horizontal" ? "md:grid-cols-[400px_1fr]" : "md:grid-cols-[270px_1fr]")}>
             <div className="w-full">
               <ScaledPreview
                 cardW={cardW}
