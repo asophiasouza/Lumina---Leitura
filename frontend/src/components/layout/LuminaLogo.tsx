@@ -4,7 +4,7 @@ interface LuminaLogoProps {
   className?: string;
 }
 
-export function LuminaMark({ size = 28, className = "" }: { size?: number; className?: string }) {
+export function LuminaMark({ size = 30, className = "" }: { size?: number; className?: string }) {
   return (
     <svg
       width={size}
@@ -35,7 +35,7 @@ export function LuminaMark({ size = 28, className = "" }: { size?: number; class
       />
       <circle cx="60" cy="41.5" r="10" stroke="currentColor" strokeWidth="2.8" />
       <circle cx="60" cy="41.5" r="6.2" fill="currentColor" />
-      <circle cx="57.4" cy="38.8" r="2" fill="#FFFBF2" />
+      <circle cx="57.4" cy="38.8" r="2" className="fill-background" />
 
       {/* Raios inferiores */}
       <g stroke="currentColor" strokeWidth="2.8" strokeLinecap="round">
@@ -73,15 +73,10 @@ export function LuminaMark({ size = 28, className = "" }: { size?: number; class
   );
 }
 
-export default function LuminaLogo({ size = 40, showText = true, className = "" }: LuminaLogoProps) {
+export default function LuminaLogo({ size = 34, showText = true, className = "" }: LuminaLogoProps) {
   return (
-    <span className={`inline-flex items-center gap-2.5 select-none ${className}`}>
-      <span
-        style={{ width: size, height: size }}
-        className="grid shrink-0 -rotate-6 place-items-center rounded-[14px] bg-[#F7C948] text-[#1A1726] shadow-[4px_4px_0_#B79AFF]"
-      >
-        <LuminaMark size={Math.round(size * 0.74)} className="rotate-6" />
-      </span>
+    <span className={`inline-flex items-center gap-2.5 select-none text-foreground ${className}`}>
+      <LuminaMark size={size} className="shrink-0" />
       {showText && (
         <span className="font-serif text-2xl font-black tracking-tight text-foreground">
           Lumina
