@@ -51,12 +51,12 @@ function Cover({
       alt={`Capa de ${title}`}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
-      className={`h-52 w-full rounded-xl object-cover ${hoverEffect}`}
+      className={`h-52 w-full rounded-[8px] object-cover ${hoverEffect}`}
       data-testid={`library-cover-${book?.id || result?.volume_id}`}
     />
   ) : (
     <div
-      className={`grid h-52 w-full place-items-center rounded-xl bg-[var(--lavender)] p-4 text-center font-serif text-xl font-black ${hoverEffect}`}
+      className={`grid h-52 w-full place-items-center rounded-[8px] bg-[var(--lavender)] p-4 text-center font-serif text-xl font-black ${hoverEffect}`}
       data-testid={`library-cover-fallback-${book?.id || result?.volume_id}`}
     >
       {title}
@@ -176,7 +176,7 @@ export default function Library() {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <div
-              className="flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-bold shadow-sm"
+              className="flex items-center gap-2 rounded-[6px] border border-border bg-card px-3.5 py-2 text-sm font-bold"
               data-testid="library-pages-read"
             >
               <BookOpen size={15} className="text-primary" />
@@ -186,7 +186,6 @@ export default function Library() {
             <Button
               type="button"
               onClick={() => setOpen(true)}
-              className="shadow-[4px_4px_0_var(--coral)]"
               data-testid="library-add-book-button"
             >
               <Plus size={16} /> Adicionar livro
@@ -204,7 +203,7 @@ export default function Library() {
                 type="button"
                 key={value}
                 onClick={() => setStatus(value)}
-                className={`rounded-full border px-4 py-2 text-sm font-bold transition hover:-translate-y-0.5 ${
+                className={`rounded-[6px] border px-3.5 py-1.5 text-sm font-semibold transition-colors ${
                   status === value
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-card hover:bg-secondary"
@@ -215,9 +214,9 @@ export default function Library() {
               </button>
             ))}
           </div>
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex flex-wrap items-center gap-3">
             <div
-              className="flex overflow-hidden rounded-full border border-border bg-card"
+              className="flex overflow-hidden rounded-[6px] border border-border bg-card"
               role="group"
               aria-label="Modo de visualização"
               data-testid="view-toggle"
@@ -225,7 +224,7 @@ export default function Library() {
               <button
                 type="button"
                 onClick={() => setView("covers")}
-                className={`flex items-center gap-1.5 px-3.5 py-2 text-sm font-bold transition ${
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 text-sm font-semibold transition-colors ${
                   view === "covers" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary"
                 }`}
                 aria-pressed={view === "covers"}
@@ -236,7 +235,7 @@ export default function Library() {
               <button
                 type="button"
                 onClick={() => setView("shelf")}
-                className={`flex items-center gap-1.5 px-3.5 py-2 text-sm font-bold transition ${
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 text-sm font-semibold transition-colors ${
                   view === "shelf" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary"
                 }`}
                 aria-pressed={view === "shelf"}
@@ -286,7 +285,7 @@ export default function Library() {
                 <CardContent className="relative space-y-3 p-3">
                   <Link
                     to={`/library/${book.id}`}
-                    className="group/cover block overflow-hidden rounded-xl focus:outline-none focus:ring-2 focus:ring-primary"
+                    className="group/cover block overflow-hidden rounded-[8px] focus:outline-none focus:ring-2 focus:ring-primary"
                     aria-label={`Abrir universo de ${book.title}`}
                   >
                     <Cover book={book} interactive />
@@ -294,7 +293,7 @@ export default function Library() {
                   <button
                     type="button"
                     onClick={() => setEditing(book)}
-                    className="absolute right-5 top-5 z-10 grid size-8 place-items-center rounded-full bg-background/90 shadow-md backdrop-blur transition-[transform,background-color] hover:scale-105 hover:bg-background"
+                    className="absolute right-5 top-5 z-10 grid size-8 place-items-center rounded-[6px] bg-background/90 shadow-md backdrop-blur transition sm:opacity-0 sm:group-hover:opacity-100 hover:bg-background"
                     aria-label={`Editar ${book.title}`}
                     data-testid={`book-edit-${book.id}`}
                   >
@@ -303,7 +302,7 @@ export default function Library() {
                   <button
                     type="button"
                     onClick={() => setToDelete(book)}
-                    className="absolute right-14 top-5 z-10 grid size-8 place-items-center rounded-full bg-background/90 shadow-md backdrop-blur transition-[transform,background-color] hover:scale-105 hover:bg-background"
+                    className="absolute right-14 top-5 z-10 grid size-8 place-items-center rounded-[6px] bg-background/90 shadow-md backdrop-blur transition sm:opacity-0 sm:group-hover:opacity-100 hover:bg-background"
                     aria-label={`Excluir ${book.title}`}
                     data-testid={`book-delete-${book.id}`}
                   >
@@ -311,7 +310,7 @@ export default function Library() {
                   </button>
                   <div>
                     <div
-                      className={`mb-2 inline-flex rounded-full border px-2 py-1 text-[10px] font-black uppercase tracking-wide ${statusStyle[book.status]}`}
+                      className={`mb-2 inline-flex rounded-[4px] border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${statusStyle[book.status]}`}
                       data-testid={`book-status-${book.id}`}
                     >
                       {statusLabel[book.status]}
@@ -391,7 +390,7 @@ export default function Library() {
                   {searchResults.map((result) => (
                     <div
                       key={result.volume_id}
-                      className="flex gap-3 rounded-xl border border-border p-3"
+                      className="flex gap-3 rounded-[8px] border border-border p-3"
                       data-testid={`google-book-result-${result.volume_id}`}
                     >
                       <div className="w-14 shrink-0">
