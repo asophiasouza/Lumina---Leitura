@@ -17,9 +17,12 @@ from lib.db import db
 from models.books import (
     Book,
     BookCreate,
+    BookReorderRequest,
     BookUniverse,
     BookUniverseUpdate,
     BookUpdate,
+    CustomShelf,
+    CustomShelfCreate,
     GoogleBookImport,
     GoogleBookResult,
     GoogleBooksSearchResponse,
@@ -216,6 +219,13 @@ def book_from_doc(doc: dict[str, Any]) -> Book:
     return Book(**doc)
 
 
+def shelf_from_doc(doc: dict[str, Any]) -> CustomShelf:
+    doc.pop("_id", None)
+    if isinstance(doc.get("created_at"), datetime) and doc["created_at"].tzinfo is None:
+        doc["created_at"] = doc["created_at"].replace(tzinfo=timezone.utc)
+    return CustomShelf(**doc)
+
+
 def with_progress(data: dict[str, Any]) -> dict[str, Any]:
     pages = int(data.get("pages") or 0)
     page = min(int(data.get("current_page") or 0), pages) if pages else int(data.get("current_page") or 0)
@@ -327,12 +337,66 @@ async def import_google_book(payload: GoogleBookImport, user: dict = Depends(req
     return book
 
 
+@router.get("/shelves", response_model=list[CustomShelf])
+async def list_custom_shelves(user: dict = Depends(require_user)):
+    rows = await db.custom_shelves.find({"user_id": user["user_id"]}, {"_id": 0}).sort([("order", 1), ("created_at", 1)]).to_list(100)
+    return [shelf_from_doc(row) for row in rows]
+
+
+@router.post("/shelves", response_model=CustomShelf)
+async def create_custom_shelf(payload: CustomShelfCreate, user: dict = Depends(require_user)):
+    existing_rows = await db.custom_shelves.find({"user_id": user["user_id"]}, {"_id": 0}).to_list(100)
+    target_key = _normalize_text_key(payload.name)
+    for row in existing_rows:
+        if _normalize_text_key(row.get("name")) == target_key:
+            raise HTTPException(status_code=400, detail="Já existe uma prateleira com esse nome")
+    if len(existing_rows) >= 30:
+        raise HTTPException(status_code=400, detail="Limite de 30 prateleiras personalizadas atingido")
+
+    shelf = CustomShelf(
+        id=str(uuid.uuid4()),
+        user_id=user["user_id"],
+        name=payload.name,
+        order=len(existing_rows),
+        created_at=datetime.now(timezone.utc),
+    )
+    await db.custom_shelves.insert_one(shelf.model_dump())
+    return shelf
+
+
+@router.delete("/shelves/{shelf_id}", status_code=204)
+async def delete_custom_shelf(shelf_id: str, user: dict = Depends(require_user)):
+    existing = await db.custom_shelves.find_one({"id": shelf_id, "user_id": user["user_id"]}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Prateleira não encontrada")
+    await db.custom_shelves.delete_one({"id": shelf_id, "user_id": user["user_id"]})
+    await db.books.update_many(
+        {"user_id": user["user_id"], "shelf": existing["name"]},
+        {"$set": {"shelf": None, "updated_at": datetime.now(timezone.utc)}},
+    )
+
+
+@router.patch("/reorder", status_code=204)
+async def reorder_books(payload: BookReorderRequest, user: dict = Depends(require_user)):
+    now = datetime.now(timezone.utc)
+    user_id = user["user_id"]
+    for item in payload.items:
+        updates = item.model_dump(exclude={"book_id"}, exclude_unset=True)
+        if not updates:
+            continue
+        updates["updated_at"] = now
+        await db.books.update_one(
+            {"id": item.book_id, "user_id": user_id},
+            {"$set": updates},
+        )
+
+
 @router.get("", response_model=list[Book])
 async def list_books(status: str | None = Query(default=None), user: dict = Depends(require_user)):
     query: dict[str, Any] = {"user_id": user["user_id"]}
     if status in {"unread", "reading", "finished"}:
         query["status"] = status
-    rows = await db.books.find(query, {"_id": 0}).sort("updated_at", -1).to_list(200)
+    rows = await db.books.find(query, {"_id": 0}).sort("updated_at", -1).to_list(500)
     return [book_from_doc(row) for row in rows]
 
 
@@ -340,6 +404,8 @@ async def list_books(status: str | None = Query(default=None), user: dict = Depe
 async def create_book(payload: BookCreate, user: dict = Depends(require_user)):
     now = datetime.now(timezone.utc)
     data = with_progress(payload.model_dump())
+    if data.get("status") == "finished" and not data.get("reading_year"):
+        data["reading_year"] = now.year
     book = Book(id=str(uuid.uuid4()), user_id=user["user_id"], created_at=now, updated_at=now, **data)
     await db.books.insert_one(book.model_dump())
     return book
@@ -392,8 +458,17 @@ async def update_book(book_id: str, payload: BookUpdate, user: dict = Depends(re
     existing = await db.books.find_one({"id": book_id, "user_id": user["user_id"]}, {"_id": 0})
     if not existing:
         raise HTTPException(status_code=404, detail="Livro não encontrado")
-    data = {**existing, **payload.model_dump(exclude_unset=True), "updated_at": datetime.now(timezone.utc)}
+    incoming = payload.model_dump(exclude_unset=True)
+    now = datetime.now(timezone.utc)
+    data = {**existing, **incoming, "updated_at": now}
     data = with_progress(data)
+    if (
+        existing.get("status") != "finished"
+        and data.get("status") == "finished"
+        and "reading_year" not in incoming
+        and not existing.get("reading_year")
+    ):
+        data["reading_year"] = now.year
     await db.books.replace_one({"id": book_id, "user_id": user["user_id"]}, data)
     return book_from_doc(data)
 
