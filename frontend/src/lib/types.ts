@@ -15,6 +15,9 @@ export interface Book {
   created_at: string;
   updated_at: string;
   review?: string | null;
+  reading_year?: number | null;
+  shelf?: string | null;
+  shelf_order?: number;
 }
 
 export interface BookDraft {
@@ -26,6 +29,16 @@ export interface BookDraft {
   status: BookStatus;
   current_page?: number;
   challenge_tags: string[];
+  reading_year?: number | null;
+  shelf?: string | null;
+}
+
+export interface CustomShelf {
+  id: string;
+  user_id: string;
+  name: string;
+  order: number;
+  created_at: string;
 }
 
 export interface GoogleBookResult {
