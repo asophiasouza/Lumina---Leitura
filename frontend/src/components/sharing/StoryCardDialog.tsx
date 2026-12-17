@@ -381,7 +381,6 @@ function getCardLayout(quote: string, orientation: Orientation): CardLayout {
   };
 }
 
-
 function themeFor(background: Background, palette: CoverPalette): CardTheme {
   switch (background) {
     case "black":
@@ -592,7 +591,7 @@ function StoryCard({ book, cover, theme, showTitle, quote, orientation }: StoryC
         >
           {progress}%
         </span>
-        <span style={{ fontSize: layout.pagesSize, fontWeight: 500, lineHeight: 1, color: theme.muted }}>{pagesLabel}</span>
+        <span style={{ fontSize: layout.pagesSize, fontWeight: 600, lineHeight: 1, color: theme.muted }}>{pagesLabel}</span>
       </div>
       <div
         style={{
@@ -1210,7 +1209,7 @@ export default function StoryCardDialog({
       const titleFont = `800 ${layout.titleSize}px 'Playfair Display Variable', Georgia, serif`;
       const authorFont = `500 ${layout.authorSize}px 'Outfit Variable', system-ui, sans-serif`;
       const percentFont = `700 ${layout.percentSize}px 'Outfit Variable', system-ui, sans-serif`;
-      const pagesFont = `500 ${layout.pagesSize}px 'Outfit Variable', system-ui, sans-serif`;
+      const pagesFont = `600 ${layout.pagesSize}px 'Outfit Variable', system-ui, sans-serif`;
       const quoteFont = `${layout.quoteItalic ? "italic " : ""}${layout.quoteWeight} ${layout.quoteSize}px ${
         layout.quoteFont === "serif" ? "'Playfair Display Variable', Georgia, serif" : "'Outfit Variable', system-ui, sans-serif"
       }`;
