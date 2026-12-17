@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Award, BookOpen, Download, Eye, EyeOff, LoaderCircle, Sparkles, X } from "lucide-react";
+import { Award, BookOpen, Download, Eye, EyeOff, LoaderCircle, Monitor, Smartphone, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { apiGetBlob } from "@/lib/api";
 import { blobToDataUrl, DEFAULT_PALETTE, extractPalette, type CoverPalette } from "@/lib/coverColors";
@@ -10,16 +10,23 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Textarea } from "@/components/ui/textarea";
 import type { Book, Quote } from "@/lib/types";
 
-const CARD_W = 1080;
-const CARD_H = 1920;
-const PREVIEW_W = 270;
-const SCALE = PREVIEW_W / CARD_W;
+const VERTICAL_W = 1080;
+const VERTICAL_H = 1920;
+const HORIZONTAL_W = 1920;
+const HORIZONTAL_H = 1080;
 const MAX_QUOTE_LENGTH = 500;
 const MAX_MILESTONE_QUOTE_LENGTH = 260;
 
 type CardMode = "book" | "milestone";
+type Orientation = "vertical" | "horizontal";
 type Background = "cover" | "black" | "white" | "transparent";
 type MilestoneBackground = "lumina" | "marigold" | "lavender" | "black" | "white" | "transparent";
+
+function getCardDimensions(orientation: Orientation) {
+  return orientation === "horizontal"
+    ? { width: HORIZONTAL_W, height: HORIZONTAL_H }
+    : { width: VERTICAL_W, height: VERTICAL_H };
+}
 
 const BACKGROUNDS: { id: Background; label: string; swatch: string }[] = [
   { id: "cover", label: "Cores da capa", swatch: "linear-gradient(135deg,#f7c948,#e05a47,#6c3ce9)" },
@@ -144,7 +151,8 @@ function milestoneThemeFor(bg: MilestoneBackground): MilestoneTheme {
       };
     default:
       return {
-        background: "radial-gradient(circle at 82% 16%, rgba(183,154,255,0.28), transparent 45%), linear-gradient(165deg, #241f35 0%, #13111c 100%)",
+        background:
+          "radial-gradient(circle at 82% 16%, rgba(183,154,255,0.28), transparent 45%), linear-gradient(165deg, #241f35 0%, #13111c 100%)",
         text: "#fffbf2",
         muted: "rgba(255,251,242,0.7)",
         accent: "#f7c948",
@@ -159,6 +167,7 @@ interface CardLayout {
   padX: number;
   padY: number;
   gap: number;
+  colGap: number;
   headerGap: number;
   coverW: number;
   coverH: number;
@@ -179,16 +188,98 @@ interface CardLayout {
   quoteMaxLines: number;
 }
 
-function getCardLayout(quote: string): CardLayout {
+function getCardLayout(quote: string, orientation: Orientation): CardLayout {
   const trimmed = quote.trim();
   const lineBreaks = trimmed ? trimmed.split(/\r?\n/).length - 1 : 0;
   const effectiveLen = trimmed.length === 0 ? 0 : Math.max(trimmed.length, lineBreaks * 55);
+
+  if (orientation === "horizontal") {
+    if (effectiveLen === 0) {
+      return {
+        padX: 116,
+        padY: 96,
+        gap: 60,
+        colGap: 92,
+        headerGap: 0,
+        coverW: 520,
+        coverH: 780,
+        coverRadius: 28,
+        titleSize: 72,
+        titleLineH: 80,
+        authorSize: 38,
+        authorGap: 16,
+        percentSize: 52,
+        pagesSize: 34,
+        progressHeaderGap: 20,
+        barH: 18,
+        quoteSize: 40,
+        quoteLineH: 56,
+        quoteFont: "serif",
+        quoteItalic: true,
+        quoteWeight: 600,
+        quoteMaxLines: 6,
+      };
+    }
+
+    if (effectiveLen <= 180) {
+      return {
+        padX: 116,
+        padY: 96,
+        gap: 48,
+        colGap: 92,
+        headerGap: 0,
+        coverW: 520,
+        coverH: 780,
+        coverRadius: 28,
+        titleSize: 64,
+        titleLineH: 72,
+        authorSize: 34,
+        authorGap: 12,
+        percentSize: 48,
+        pagesSize: 32,
+        progressHeaderGap: 18,
+        barH: 16,
+        quoteSize: 40,
+        quoteLineH: 56,
+        quoteFont: "serif",
+        quoteItalic: true,
+        quoteWeight: 600,
+        quoteMaxLines: 6,
+      };
+    }
+
+    return {
+      padX: 112,
+      padY: 90,
+      gap: 38,
+      colGap: 88,
+      headerGap: 0,
+      coverW: 500,
+      coverH: 750,
+      coverRadius: 26,
+      titleSize: 56,
+      titleLineH: 64,
+      authorSize: 32,
+      authorGap: 10,
+      percentSize: 44,
+      pagesSize: 30,
+      progressHeaderGap: 16,
+      barH: 16,
+      quoteSize: 33,
+      quoteLineH: 47,
+      quoteFont: "sans",
+      quoteItalic: false,
+      quoteWeight: 500,
+      quoteMaxLines: 9,
+    };
+  }
 
   if (effectiveLen === 0) {
     return {
       padX: 112,
       padY: 128,
-      gap: 72,
+      gap: 68,
+      colGap: 0,
       headerGap: 44,
       coverW: 620,
       coverH: 930,
@@ -197,10 +288,10 @@ function getCardLayout(quote: string): CardLayout {
       titleLineH: 70,
       authorSize: 38,
       authorGap: 16,
-      percentSize: 104,
-      pagesSize: 38,
-      progressHeaderGap: 24,
-      barH: 26,
+      percentSize: 56,
+      pagesSize: 34,
+      progressHeaderGap: 20,
+      barH: 18,
       quoteSize: 48,
       quoteLineH: 64,
       quoteFont: "serif",
@@ -214,7 +305,8 @@ function getCardLayout(quote: string): CardLayout {
     return {
       padX: 112,
       padY: 120,
-      gap: 64,
+      gap: 60,
+      colGap: 0,
       headerGap: 40,
       coverW: 510,
       coverH: 765,
@@ -223,10 +315,10 @@ function getCardLayout(quote: string): CardLayout {
       titleLineH: 66,
       authorSize: 36,
       authorGap: 14,
-      percentSize: 94,
-      pagesSize: 36,
-      progressHeaderGap: 22,
-      barH: 24,
+      percentSize: 52,
+      pagesSize: 32,
+      progressHeaderGap: 18,
+      barH: 16,
       quoteSize: 46,
       quoteLineH: 62,
       quoteFont: "serif",
@@ -240,7 +332,8 @@ function getCardLayout(quote: string): CardLayout {
     return {
       padX: 100,
       padY: 112,
-      gap: 48,
+      gap: 46,
+      colGap: 0,
       headerGap: 30,
       coverW: 410,
       coverH: 615,
@@ -249,10 +342,10 @@ function getCardLayout(quote: string): CardLayout {
       titleLineH: 58,
       authorSize: 32,
       authorGap: 10,
-      percentSize: 70,
-      pagesSize: 32,
-      progressHeaderGap: 18,
-      barH: 20,
+      percentSize: 44,
+      pagesSize: 30,
+      progressHeaderGap: 16,
+      barH: 16,
       quoteSize: 38,
       quoteLineH: 53,
       quoteFont: "sans",
@@ -265,7 +358,8 @@ function getCardLayout(quote: string): CardLayout {
   return {
     padX: 92,
     padY: 108,
-    gap: 40,
+    gap: 38,
+    colGap: 0,
     headerGap: 24,
     coverW: 330,
     coverH: 495,
@@ -274,10 +368,10 @@ function getCardLayout(quote: string): CardLayout {
     titleLineH: 52,
     authorSize: 30,
     authorGap: 8,
-    percentSize: 54,
-    pagesSize: 30,
-    progressHeaderGap: 16,
-    barH: 18,
+    percentSize: 40,
+    pagesSize: 28,
+    progressHeaderGap: 14,
+    barH: 14,
     quoteSize: 35,
     quoteLineH: 49,
     quoteFont: "sans",
@@ -294,7 +388,14 @@ function themeFor(background: Background, palette: CoverPalette): CardTheme {
     case "white":
       return { background: "#ffffff", text: "#111111", muted: "rgba(17,17,17,0.62)", track: "rgba(17,17,17,0.12)", fill: "#111111" };
     case "transparent":
-      return { background: "transparent", text: "#ffffff", muted: "rgba(255,255,255,0.9)", track: "rgba(255,255,255,0.35)", fill: "#ffffff", textShadow: "0 4px 28px rgba(0,0,0,0.55)" };
+      return {
+        background: "transparent",
+        text: "#ffffff",
+        muted: "rgba(255,255,255,0.9)",
+        track: "rgba(255,255,255,0.35)",
+        fill: "#ffffff",
+        textShadow: "0 4px 28px rgba(0,0,0,0.55)",
+      };
     default: {
       const light = palette.text !== "#ffffff";
       return {
@@ -321,29 +422,258 @@ async function loadCover(url: string): Promise<CoverAsset> {
   return { dataUrl, palette };
 }
 
+function ScaledPreview({
+  cardW,
+  cardH,
+  maxWidth,
+  transparent,
+  loading,
+  testId,
+  children,
+}: {
+  cardW: number;
+  cardH: number;
+  maxWidth: number;
+  transparent: boolean;
+  loading?: boolean;
+  testId: string;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [width, setWidth] = useState(maxWidth);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => {
+      const next = Math.round(el.getBoundingClientRect().width);
+      if (next > 0) setWidth(next);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [maxWidth]);
+
+  const scale = width / cardW;
+
+  return (
+    <div ref={ref} className="mx-auto w-full" style={{ maxWidth }}>
+      <div
+        className="relative overflow-hidden rounded-2xl ring-1 ring-foreground/10"
+        style={{
+          width,
+          height: Math.round(cardH * scale),
+          background: transparent
+            ? "repeating-conic-gradient(#3f3f46 0% 25%, #52525b 0% 50%) 50% / 16px 16px"
+            : undefined,
+        }}
+        data-testid={testId}
+      >
+        <div style={{ transform: `scale(${scale})`, transformOrigin: "top left", width: cardW, height: cardH }}>
+          {children}
+        </div>
+        {loading && (
+          <div className="absolute inset-0 grid place-items-center bg-background/40 backdrop-blur-sm" data-testid="story-card-cover-loading">
+            <LoaderCircle className="animate-spin" />
+          </div>
+        )}
+      </div>
+      <p className="mt-2 text-center font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground" data-testid="story-card-size-label">
+        {cardW} × {cardH} px
+      </p>
+    </div>
+  );
+}
+
 interface StoryCardProps {
   book: Book;
   cover: string | null;
   theme: CardTheme;
   showTitle: boolean;
   quote: string;
+  orientation: Orientation;
 }
 
-function StoryCard({ book, cover, theme, showTitle, quote }: StoryCardProps) {
+function StoryCard({ book, cover, theme, showTitle, quote, orientation }: StoryCardProps) {
   const trimmedQuote = quote.trim();
   const hasQuote = trimmedQuote.length > 0;
-  const layout = getCardLayout(quote);
+  const { width: cardW, height: cardH } = getCardDimensions(orientation);
+  const layout = getCardLayout(quote, orientation);
   const progress = Math.round(book.progress);
   const pagesLabel = book.pages > 0 ? `${book.current_page} de ${book.pages} páginas` : `página ${book.current_page}`;
   const shadow: CSSProperties = theme.textShadow ? { textShadow: theme.textShadow } : {};
   const quoteFontFamily =
     layout.quoteFont === "serif" ? "'Playfair Display Variable', Georgia, serif" : "'Outfit Variable', system-ui, sans-serif";
 
+  const coverElement = cover ? (
+    <img
+      src={cover}
+      alt=""
+      style={{
+        width: layout.coverW,
+        height: layout.coverH,
+        objectFit: "cover",
+        borderRadius: layout.coverRadius,
+        boxShadow: "0 48px 96px rgba(0,0,0,0.38)",
+        flexShrink: 0,
+      }}
+      data-testid="story-card-cover"
+    />
+  ) : (
+    <div
+      style={{
+        width: layout.coverW,
+        height: layout.coverH,
+        borderRadius: layout.coverRadius,
+        background: "linear-gradient(160deg,#b79aff,#6c3ce9)",
+        color: "#fff",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: Math.round(layout.coverW * 0.1),
+        textAlign: "center",
+        fontFamily: "'Playfair Display Variable', Georgia, serif",
+        fontSize: Math.round(layout.coverW * 0.11),
+        fontWeight: 800,
+        lineHeight: 1.1,
+        boxShadow: "0 48px 96px rgba(0,0,0,0.38)",
+        boxSizing: "border-box",
+        flexShrink: 0,
+      }}
+      data-testid="story-card-cover-fallback"
+    >
+      {book.title}
+    </div>
+  );
+
+  const titleElement = showTitle && (
+    <div
+      style={{
+        textAlign: orientation === "horizontal" ? "left" : "center",
+        maxWidth: orientation === "horizontal" ? "100%" : cardW - layout.padX * 2,
+        ...shadow,
+      }}
+      data-testid="story-card-title-block"
+    >
+      <div
+        style={{
+          fontFamily: "'Playfair Display Variable', Georgia, serif",
+          fontSize: layout.titleSize,
+          fontWeight: 800,
+          lineHeight: `${layout.titleLineH}px`,
+          display: "-webkit-box",
+          WebkitLineClamp: 2,
+          WebkitBoxOrient: "vertical",
+          overflow: "hidden",
+        }}
+      >
+        {book.title}
+      </div>
+      <div style={{ marginTop: layout.authorGap, fontSize: layout.authorSize, fontWeight: 500, color: theme.muted }}>
+        {book.author}
+      </div>
+    </div>
+  );
+
+  const progressElement = (
+    <div style={{ width: "100%", ...shadow }} data-testid="story-card-progress">
+      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: layout.progressHeaderGap }}>
+        <span
+          style={{
+            fontFamily: "'Outfit Variable', system-ui, sans-serif",
+            fontSize: layout.percentSize,
+            fontWeight: 700,
+            lineHeight: 1,
+            letterSpacing: "-0.02em",
+            fontVariantNumeric: "tabular-nums",
+          }}
+        >
+          {progress}%
+        </span>
+        <span style={{ fontSize: layout.pagesSize, fontWeight: 500, lineHeight: 1, color: theme.muted }}>{pagesLabel}</span>
+      </div>
+      <div
+        style={{
+          height: layout.barH,
+          borderRadius: 999,
+          background: theme.track,
+          overflow: "hidden",
+          boxShadow: theme.textShadow ? "0 4px 20px rgba(0,0,0,0.35)" : undefined,
+        }}
+      >
+        <div style={{ width: `${Math.max(progress, 2)}%`, height: "100%", borderRadius: 999, background: theme.fill }} />
+      </div>
+    </div>
+  );
+
+  const quoteElement = hasQuote && (
+    <div
+      style={{
+        fontFamily: quoteFontFamily,
+        fontStyle: layout.quoteItalic ? "italic" : "normal",
+        fontSize: layout.quoteSize,
+        fontWeight: layout.quoteWeight,
+        lineHeight: `${layout.quoteLineH}px`,
+        textAlign: orientation === "horizontal" ? "left" : "center",
+        maxWidth: orientation === "horizontal" ? "100%" : cardW - layout.padX * 2,
+        whiteSpace: "pre-line",
+        overflowWrap: "anywhere",
+        display: "-webkit-box",
+        WebkitLineClamp: layout.quoteMaxLines,
+        WebkitBoxOrient: "vertical",
+        overflow: "hidden",
+        ...shadow,
+      }}
+      data-testid="story-card-quote"
+    >
+      “{trimmedQuote}”
+    </div>
+  );
+
+  if (orientation === "horizontal") {
+    return (
+      <div
+        style={{
+          width: cardW,
+          height: cardH,
+          background: theme.background,
+          color: theme.text,
+          padding: `${layout.padY}px ${layout.padX}px`,
+          display: "flex",
+          flexDirection: "row",
+          alignItems: "center",
+          gap: layout.colGap,
+          boxSizing: "border-box",
+          fontFamily: "'Outfit Variable', system-ui, sans-serif",
+        }}
+        data-testid="story-card-canvas"
+      >
+        {coverElement}
+        <div
+          style={{
+            flex: 1,
+            minWidth: 0,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "flex-start",
+            justifyContent: "center",
+            gap: layout.gap,
+          }}
+        >
+          {titleElement}
+          {progressElement}
+          {quoteElement}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       style={{
-        width: CARD_W,
-        height: CARD_H,
+        width: cardW,
+        height: cardH,
         background: theme.background,
         color: theme.text,
         padding: `${layout.padY}px ${layout.padX}px`,
@@ -358,110 +688,11 @@ function StoryCard({ book, cover, theme, showTitle, quote }: StoryCardProps) {
       data-testid="story-card-canvas"
     >
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: layout.headerGap }}>
-        {cover ? (
-          <img
-            src={cover}
-            alt=""
-            style={{
-              width: layout.coverW,
-              height: layout.coverH,
-              objectFit: "cover",
-              borderRadius: layout.coverRadius,
-              boxShadow: "0 48px 96px rgba(0,0,0,0.38)",
-            }}
-            data-testid="story-card-cover"
-          />
-        ) : (
-          <div
-            style={{
-              width: layout.coverW,
-              height: layout.coverH,
-              borderRadius: layout.coverRadius,
-              background: "linear-gradient(160deg,#b79aff,#6c3ce9)",
-              color: "#fff",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              padding: Math.round(layout.coverW * 0.1),
-              textAlign: "center",
-              fontFamily: "'Playfair Display Variable', Georgia, serif",
-              fontSize: Math.round(layout.coverW * 0.11),
-              fontWeight: 800,
-              lineHeight: 1.1,
-              boxShadow: "0 48px 96px rgba(0,0,0,0.38)",
-              boxSizing: "border-box",
-            }}
-            data-testid="story-card-cover-fallback"
-          >
-            {book.title}
-          </div>
-        )}
-        {showTitle && (
-          <div style={{ textAlign: "center", maxWidth: CARD_W - layout.padX * 2, ...shadow }} data-testid="story-card-title-block">
-            <div
-              style={{
-                fontFamily: "'Playfair Display Variable', Georgia, serif",
-                fontSize: layout.titleSize,
-                fontWeight: 800,
-                lineHeight: `${layout.titleLineH}px`,
-                display: "-webkit-box",
-                WebkitLineClamp: 2,
-                WebkitBoxOrient: "vertical",
-                overflow: "hidden",
-              }}
-            >
-              {book.title}
-            </div>
-            <div style={{ marginTop: layout.authorGap, fontSize: layout.authorSize, fontWeight: 500, color: theme.muted }}>
-              {book.author}
-            </div>
-          </div>
-        )}
+        {coverElement}
+        {titleElement}
       </div>
-
-      <div style={{ width: "100%", ...shadow }} data-testid="story-card-progress">
-        <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", marginBottom: layout.progressHeaderGap }}>
-          <span style={{ fontFamily: "'Playfair Display Variable', Georgia, serif", fontSize: layout.percentSize, fontWeight: 800, lineHeight: 0.9 }}>
-            {progress}%
-          </span>
-          <span style={{ fontSize: layout.pagesSize, fontWeight: 600, color: theme.muted }}>{pagesLabel}</span>
-        </div>
-        <div
-          style={{
-            height: layout.barH,
-            borderRadius: 999,
-            background: theme.track,
-            overflow: "hidden",
-            boxShadow: theme.textShadow ? "0 4px 20px rgba(0,0,0,0.35)" : undefined,
-          }}
-        >
-          <div style={{ width: `${Math.max(progress, 2)}%`, height: "100%", borderRadius: 999, background: theme.fill }} />
-        </div>
-      </div>
-
-      {hasQuote && (
-        <div
-          style={{
-            fontFamily: quoteFontFamily,
-            fontStyle: layout.quoteItalic ? "italic" : "normal",
-            fontSize: layout.quoteSize,
-            fontWeight: layout.quoteWeight,
-            lineHeight: `${layout.quoteLineH}px`,
-            textAlign: "center",
-            maxWidth: CARD_W - layout.padX * 2,
-            whiteSpace: "pre-line",
-            overflowWrap: "anywhere",
-            display: "-webkit-box",
-            WebkitLineClamp: layout.quoteMaxLines,
-            WebkitBoxOrient: "vertical",
-            overflow: "hidden",
-            ...shadow,
-          }}
-          data-testid="story-card-quote"
-        >
-          “{trimmedQuote}”
-        </div>
-      )}
+      {progressElement}
+      {quoteElement}
     </div>
   );
 }
@@ -471,18 +702,192 @@ interface MilestoneStoryCardProps {
   theme: MilestoneTheme;
   quote: string;
   quoteAuthor: string;
+  orientation: Orientation;
 }
 
-function MilestoneStoryCard({ milestone, theme, quote, quoteAuthor }: MilestoneStoryCardProps) {
+function MilestoneBrandBadge({ size = 84, textSize = 54 }: { size?: number; textSize?: number }) {
+  const iconSize = Math.round(size * 0.71);
+  const offset = Math.round(size * 0.12);
+  const radius = Math.round(size * 0.28);
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: Math.round(size * 0.28) }}>
+      <div
+        style={{
+          width: size,
+          height: size,
+          borderRadius: radius,
+          background: "#f7c948",
+          boxShadow: `${offset}px ${offset}px 0 #b79aff`,
+          transform: "rotate(-5deg)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <svg viewBox="0 0 120 120" width={iconSize} height={iconSize} fill="none" stroke="#1a1726" strokeLinecap="round" strokeLinejoin="round">
+          <line x1="60" y1="10" x2="60" y2="21" strokeWidth="4" />
+          <line x1="45" y1="14" x2="49" y2="23" strokeWidth="4" />
+          <line x1="75" y1="14" x2="71" y2="23" strokeWidth="4" />
+          <line x1="31" y1="22" x2="38" y2="29" strokeWidth="4" />
+          <line x1="89" y1="22" x2="82" y2="29" strokeWidth="4" />
+          <path d="M32 42C40 31.5 50 27.5 60 27.5C70 27.5 80 31.5 88 42C80 51.5 70 55.5 60 55.5C50 55.5 40 51.5 32 42Z" strokeWidth="4.5" />
+          <circle cx="60" cy="41.5" r="8.5" fill="#1a1726" stroke="none" />
+          <circle cx="57.4" cy="38.8" r="2.3" fill="#fffbf2" stroke="none" />
+          <path d="M60 76C49 70 35 68 22 70L16 99C31 96.5 47 98.5 60 104C73 98.5 89 96.5 104 99L98 70C85 68 71 70 60 76Z" strokeWidth="4.5" />
+          <line x1="60" y1="76" x2="60" y2="104" strokeWidth="4" />
+          <path d="M14 82L10 107C28 104.5 46 106.5 60 111C74 106.5 92 104.5 110 107L106 82" strokeWidth="4.5" />
+        </svg>
+      </div>
+      <span style={{ fontFamily: "'Playfair Display Variable', Georgia, serif", fontSize: textSize, fontWeight: 900, letterSpacing: "-0.02em" }}>
+        Lumina
+      </span>
+    </div>
+  );
+}
+
+function MilestoneStoryCard({ milestone, theme, quote, quoteAuthor, orientation }: MilestoneStoryCardProps) {
   const shadow: CSSProperties = theme.textShadow ? { textShadow: theme.textShadow } : {};
   const trimmedQuote = quote.trim();
   const trimmedAuthor = quoteAuthor.trim();
+  const { width: cardW, height: cardH } = getCardDimensions(orientation);
+
+  if (orientation === "horizontal") {
+    return (
+      <div
+        style={{
+          width: cardW,
+          height: cardH,
+          background: theme.background,
+          color: theme.text,
+          padding: "84px 112px",
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "space-between",
+          boxSizing: "border-box",
+          fontFamily: "'Outfit Variable', system-ui, sans-serif",
+        }}
+        data-testid="milestone-story-card-canvas"
+      >
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", ...shadow }}>
+          <MilestoneBrandBadge size={68} textSize={44} />
+          <div
+            style={{
+              fontSize: 20,
+              fontWeight: 600,
+              letterSpacing: "0.18em",
+              textTransform: "uppercase",
+              color: theme.muted,
+            }}
+          >
+            seu diário de leituras digital
+          </div>
+        </div>
+
+        <div
+          style={{
+            flex: 1,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: trimmedQuote ? "space-between" : "center",
+            gap: 84,
+            ...shadow,
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              textAlign: "center",
+              width: trimmedQuote ? 640 : "auto",
+              flexShrink: 0,
+            }}
+          >
+            <div
+              style={{
+                padding: "14px 32px",
+                borderRadius: 999,
+                background: theme.badgeBg,
+                color: theme.badgeText,
+                fontSize: 20,
+                fontWeight: 800,
+                letterSpacing: "0.24em",
+                textTransform: "uppercase",
+              }}
+            >
+              Marco de leitura
+            </div>
+            <div
+              style={{
+                marginTop: 36,
+                fontFamily: "'Playfair Display Variable', Georgia, serif",
+                fontSize: milestone >= 1000 ? 185 : 225,
+                fontWeight: 900,
+                lineHeight: 0.88,
+                color: theme.accent,
+                letterSpacing: "-0.03em",
+              }}
+            >
+              {milestone}
+            </div>
+            <div
+              style={{
+                marginTop: 22,
+                fontFamily: "'Playfair Display Variable', Georgia, serif",
+                fontSize: 50,
+                fontWeight: 800,
+                lineHeight: 1.1,
+              }}
+            >
+              livros concluídos
+            </div>
+          </div>
+
+          {trimmedQuote && (
+            <>
+              <div style={{ width: 6, height: 360, borderRadius: 999, background: theme.divider, flexShrink: 0 }} />
+              <div style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
+                <div
+                  style={{
+                    fontFamily: "'Playfair Display Variable', Georgia, serif",
+                    fontStyle: "italic",
+                    fontSize: trimmedQuote.length > 150 ? 38 : 44,
+                    fontWeight: 600,
+                    lineHeight: 1.35,
+                    whiteSpace: "pre-line",
+                  }}
+                >
+                  “{trimmedQuote}”
+                </div>
+                {trimmedAuthor && (
+                  <div
+                    style={{
+                      marginTop: 28,
+                      fontSize: 24,
+                      fontWeight: 700,
+                      letterSpacing: "0.14em",
+                      textTransform: "uppercase",
+                      color: theme.muted,
+                    }}
+                  >
+                    — {trimmedAuthor}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+
+        <div style={{ height: 12 }} />
+      </div>
+    );
+  }
 
   return (
     <div
       style={{
-        width: CARD_W,
-        height: CARD_H,
+        width: cardW,
+        height: cardH,
         background: theme.background,
         color: theme.text,
         padding: "140px 104px",
@@ -495,41 +900,10 @@ function MilestoneStoryCard({ milestone, theme, quote, quoteAuthor }: MilestoneS
       }}
       data-testid="milestone-story-card-canvas"
     >
-      {/* Topo: Marca Lumina */}
-      <div style={{ display: "flex", alignItems: "center", gap: 24, ...shadow }}>
-        <div
-          style={{
-            width: 84,
-            height: 84,
-            borderRadius: 24,
-            background: "#f7c948",
-            boxShadow: "10px 10px 0 #b79aff",
-            transform: "rotate(-5deg)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <svg viewBox="0 0 120 120" width="60" height="60" fill="none" stroke="#1a1726" strokeLinecap="round" strokeLinejoin="round">
-            <line x1="60" y1="10" x2="60" y2="21" strokeWidth="4" />
-            <line x1="45" y1="14" x2="49" y2="23" strokeWidth="4" />
-            <line x1="75" y1="14" x2="71" y2="23" strokeWidth="4" />
-            <line x1="31" y1="22" x2="38" y2="29" strokeWidth="4" />
-            <line x1="89" y1="22" x2="82" y2="29" strokeWidth="4" />
-            <path d="M32 42C40 31.5 50 27.5 60 27.5C70 27.5 80 31.5 88 42C80 51.5 70 55.5 60 55.5C50 55.5 40 51.5 32 42Z" strokeWidth="4.5" />
-            <circle cx="60" cy="41.5" r="8.5" fill="#1a1726" stroke="none" />
-            <circle cx="57.4" cy="38.8" r="2.3" fill="#fffbf2" stroke="none" />
-            <path d="M60 76C49 70 35 68 22 70L16 99C31 96.5 47 98.5 60 104C73 98.5 89 96.5 104 99L98 70C85 68 71 70 60 76Z" strokeWidth="4.5" />
-            <line x1="60" y1="76" x2="60" y2="104" strokeWidth="4" />
-            <path d="M14 82L10 107C28 104.5 46 106.5 60 111C74 106.5 92 104.5 110 107L106 82" strokeWidth="4.5" />
-          </svg>
-        </div>
-        <span style={{ fontFamily: "'Playfair Display Variable', Georgia, serif", fontSize: 54, fontWeight: 900, letterSpacing: "-0.02em" }}>
-          Lumina
-        </span>
+      <div style={shadow}>
+        <MilestoneBrandBadge size={84} textSize={54} />
       </div>
 
-      {/* Centro: Marco + Citação */}
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", width: "100%", ...shadow }}>
         <div
           style={{
@@ -606,7 +980,6 @@ function MilestoneStoryCard({ milestone, theme, quote, quoteAuthor }: MilestoneS
         )}
       </div>
 
-      {/* Rodapé */}
       <div
         style={{
           fontSize: 24,
@@ -659,6 +1032,7 @@ export default function StoryCardDialog({
   }, [computedFinished, initialMilestone]);
 
   const [mode, setMode] = useState<CardMode>(initialMode);
+  const [orientation, setOrientation] = useState<Orientation>("vertical");
   const [bookId, setBookId] = useState(initialBookId ?? "");
   const [showTitle, setShowTitle] = useState(true);
   const [quote, setQuote] = useState("");
@@ -697,6 +1071,7 @@ export default function StoryCardDialog({
   const theme = themeFor(background, cover.data?.palette ?? DEFAULT_PALETTE);
   const activeMilestoneTheme = milestoneThemeFor(milestoneBg);
   const coverLoading = mode === "book" && Boolean(book?.cover_url) && cover.isLoading;
+  const { width: cardW, height: cardH } = getCardDimensions(orientation);
 
   const downloadBookCard = async () => {
     if (!book) return;
@@ -704,32 +1079,31 @@ export default function StoryCardDialog({
     try {
       await document.fonts.ready;
       const canvas = document.createElement("canvas");
-      canvas.width = CARD_W;
-      canvas.height = CARD_H;
+      canvas.width = cardW;
+      canvas.height = cardH;
       const ctx = canvas.getContext("2d");
       if (!ctx) throw new Error("no ctx");
 
       const pal = cover.data?.palette ?? DEFAULT_PALETTE;
       if (background === "black") {
         ctx.fillStyle = "#0d0d0f";
-        ctx.fillRect(0, 0, CARD_W, CARD_H);
+        ctx.fillRect(0, 0, cardW, cardH);
       } else if (background === "white") {
         ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, CARD_W, CARD_H);
+        ctx.fillRect(0, 0, cardW, cardH);
       } else if (background === "cover") {
-        const grad = ctx.createLinearGradient(0, 0, CARD_W * 0.27, CARD_H);
+        const grad = ctx.createLinearGradient(0, 0, cardW * 0.27, cardH);
         grad.addColorStop(0, pal.from);
         grad.addColorStop(1, pal.to);
         ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, CARD_W, CARD_H);
+        ctx.fillRect(0, 0, cardW, cardH);
       }
 
       const trimmedQuote = quote.trim();
       const hasQuote = trimmedQuote.length > 0;
-      const layout = getCardLayout(quote);
+      const layout = getCardLayout(quote, orientation);
       const progress = Math.round(book.progress);
       const pagesLabel = book.pages > 0 ? `${book.current_page} de ${book.pages} páginas` : `página ${book.current_page}`;
-      const maxContentW = CARD_W - layout.padX * 2;
 
       const wrapLines = (text: string, maxW: number, maxLines: number) => {
         const lines: string[] = [];
@@ -788,150 +1162,239 @@ export default function StoryCardDialog({
         ctx.closePath();
       };
 
+      const drawCover = async (coverX: number, coverY: number) => {
+        ctx.save();
+        ctx.shadowColor = "rgba(0,0,0,0.38)";
+        ctx.shadowBlur = 96;
+        ctx.shadowOffsetY = 48;
+        roundRect(coverX, coverY, layout.coverW, layout.coverH, layout.coverRadius);
+        ctx.fillStyle = "#8d79ff";
+        ctx.fill();
+        ctx.restore();
+
+        ctx.save();
+        roundRect(coverX, coverY, layout.coverW, layout.coverH, layout.coverRadius);
+        ctx.clip();
+        if (coverData) {
+          const img = new Image();
+          img.src = coverData;
+          await img.decode();
+          const scale = Math.max(layout.coverW / img.width, layout.coverH / img.height);
+          const dw = img.width * scale;
+          const dh = img.height * scale;
+          ctx.drawImage(img, coverX + (layout.coverW - dw) / 2, coverY + (layout.coverH - dh) / 2, dw, dh);
+        } else {
+          const g = ctx.createLinearGradient(coverX, coverY, coverX + layout.coverW * 0.35, coverY + layout.coverH);
+          g.addColorStop(0, "#b79aff");
+          g.addColorStop(1, "#6c3ce9");
+          ctx.fillStyle = g;
+          ctx.fillRect(coverX, coverY, layout.coverW, layout.coverH);
+
+          const fbFontSize = Math.round(layout.coverW * 0.11);
+          const fbLineH = Math.round(fbFontSize * 1.15);
+          ctx.font = `800 ${fbFontSize}px 'Playfair Display Variable', Georgia, serif`;
+          const fbLines = wrapLines(book.title, layout.coverW * 0.8, 4);
+          ctx.fillStyle = "#ffffff";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "top";
+          let fbY = coverY + Math.round((layout.coverH - fbLines.length * fbLineH) / 2);
+          for (const l of fbLines) {
+            ctx.fillText(l, coverX + layout.coverW / 2, fbY);
+            fbY += fbLineH;
+          }
+        }
+        ctx.restore();
+      };
+
       const titleFont = `800 ${layout.titleSize}px 'Playfair Display Variable', Georgia, serif`;
       const authorFont = `500 ${layout.authorSize}px 'Outfit Variable', system-ui, sans-serif`;
-      const percentFont = `800 ${layout.percentSize}px 'Playfair Display Variable', Georgia, serif`;
-      const pagesFont = `600 ${layout.pagesSize}px 'Outfit Variable', system-ui, sans-serif`;
+      const percentFont = `700 ${layout.percentSize}px 'Outfit Variable', system-ui, sans-serif`;
+      const pagesFont = `500 ${layout.pagesSize}px 'Outfit Variable', system-ui, sans-serif`;
       const quoteFont = `${layout.quoteItalic ? "italic " : ""}${layout.quoteWeight} ${layout.quoteSize}px ${
         layout.quoteFont === "serif" ? "'Playfair Display Variable', Georgia, serif" : "'Outfit Variable', system-ui, sans-serif"
       }`;
 
-      ctx.font = titleFont;
-      const titleLines = showTitle ? wrapLines(book.title, maxContentW, 2) : [];
-      const titleBlockH = showTitle
-        ? layout.headerGap + titleLines.length * layout.titleLineH + layout.authorGap + layout.authorSize
-        : 0;
+      if (orientation === "horizontal") {
+        const coverX = layout.padX;
+        const coverY = Math.round((cardH - layout.coverH) / 2);
+        await drawCover(coverX, coverY);
 
-      ctx.font = quoteFont;
-      const quoteLines = hasQuote ? wrapLines(`“${trimmedQuote}”`, maxContentW, layout.quoteMaxLines) : [];
-      const quoteBlockH = hasQuote ? layout.gap + quoteLines.length * layout.quoteLineH : 0;
-
-      const progressBlockH = layout.gap + layout.percentSize + layout.progressHeaderGap + layout.barH;
-      const totalH = layout.coverH + titleBlockH + progressBlockH + quoteBlockH;
-      let y = Math.max(layout.padY, Math.round((CARD_H - totalH) / 2));
-
-      const coverX = Math.round((CARD_W - layout.coverW) / 2);
-      ctx.save();
-      ctx.shadowColor = "rgba(0,0,0,0.38)";
-      ctx.shadowBlur = 96;
-      ctx.shadowOffsetY = 48;
-      roundRect(coverX, y, layout.coverW, layout.coverH, layout.coverRadius);
-      ctx.fillStyle = "#8d79ff";
-      ctx.fill();
-      ctx.restore();
-
-      ctx.save();
-      roundRect(coverX, y, layout.coverW, layout.coverH, layout.coverRadius);
-      ctx.clip();
-      if (coverData) {
-        const img = new Image();
-        img.src = coverData;
-        await img.decode();
-        const scale = Math.max(layout.coverW / img.width, layout.coverH / img.height);
-        const dw = img.width * scale;
-        const dh = img.height * scale;
-        ctx.drawImage(img, coverX + (layout.coverW - dw) / 2, y + (layout.coverH - dh) / 2, dw, dh);
-      } else {
-        const g = ctx.createLinearGradient(coverX, y, coverX + layout.coverW * 0.35, y + layout.coverH);
-        g.addColorStop(0, "#b79aff");
-        g.addColorStop(1, "#6c3ce9");
-        ctx.fillStyle = g;
-        ctx.fillRect(coverX, y, layout.coverW, layout.coverH);
-
-        const fbFontSize = Math.round(layout.coverW * 0.11);
-        const fbLineH = Math.round(fbFontSize * 1.15);
-        ctx.font = `800 ${fbFontSize}px 'Playfair Display Variable', Georgia, serif`;
-        const fbLines = wrapLines(book.title, layout.coverW * 0.8, 4);
-        ctx.fillStyle = "#ffffff";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "top";
-        let fbY = y + Math.round((layout.coverH - fbLines.length * fbLineH) / 2);
-        for (const l of fbLines) {
-          ctx.fillText(l, coverX + layout.coverW / 2, fbY);
-          fbY += fbLineH;
+        if (theme.textShadow) {
+          ctx.shadowColor = "rgba(0,0,0,0.45)";
+          ctx.shadowBlur = 20;
+          ctx.shadowOffsetY = 4;
         }
-      }
-      ctx.restore();
-      y += layout.coverH;
 
-      if (theme.textShadow) {
-        ctx.shadowColor = "rgba(0,0,0,0.45)";
-        ctx.shadowBlur = 20;
-        ctx.shadowOffsetY = 4;
-      }
+        const rightX = coverX + layout.coverW + layout.colGap;
+        const rightW = cardW - layout.padX - rightX;
 
-      if (showTitle) {
-        y += layout.headerGap;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "top";
-        ctx.fillStyle = theme.text;
         ctx.font = titleFont;
-        for (const l of titleLines) {
-          ctx.fillText(l, CARD_W / 2, y);
-          y += layout.titleLineH;
-        }
-        y += layout.authorGap;
-        ctx.fillStyle = theme.muted;
-        ctx.font = authorFont;
-        ctx.fillText(book.author, CARD_W / 2, y);
-        y += layout.authorSize;
-      }
+        const titleLines = showTitle ? wrapLines(book.title, rightW, 2) : [];
+        const titleBlockH = showTitle ? titleLines.length * layout.titleLineH + layout.authorGap + layout.authorSize : 0;
 
-      y += layout.gap;
-      const leftX = layout.padX;
-      const rightX = CARD_W - layout.padX;
-      const rowBottomY = y + layout.percentSize;
-      ctx.textBaseline = "alphabetic";
-      ctx.textAlign = "left";
-      ctx.fillStyle = theme.text;
-      ctx.font = percentFont;
-      ctx.fillText(`${progress}%`, leftX, rowBottomY);
-
-      ctx.textAlign = "right";
-      ctx.fillStyle = theme.muted;
-      ctx.font = pagesFont;
-      ctx.fillText(pagesLabel, rightX, rowBottomY);
-
-      y = rowBottomY + layout.progressHeaderGap;
-      const barRadius = Math.round(layout.barH / 2);
-      roundRect(leftX, y, maxContentW, layout.barH, barRadius);
-      ctx.fillStyle = theme.track;
-      ctx.fill();
-
-      const fillW = Math.max(layout.barH, Math.round((maxContentW * Math.max(progress, 2)) / 100));
-      roundRect(leftX, y, fillW, layout.barH, barRadius);
-      ctx.fillStyle = theme.fill;
-      ctx.fill();
-      y += layout.barH;
-
-      if (hasQuote) {
-        y += layout.gap;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "top";
-        ctx.fillStyle = theme.text;
         ctx.font = quoteFont;
-        for (const l of quoteLines) {
-          ctx.fillText(l, CARD_W / 2, y);
-          y += layout.quoteLineH;
+        const quoteLines = hasQuote ? wrapLines(`“${trimmedQuote}”`, rightW, layout.quoteMaxLines) : [];
+        const quoteBlockH = hasQuote ? quoteLines.length * layout.quoteLineH : 0;
+
+        const progressBlockH = Math.round(layout.percentSize * 0.9) + layout.progressHeaderGap + layout.barH;
+        const activeHeights = [titleBlockH, progressBlockH, quoteBlockH].filter((h) => h > 0);
+        const totalRightH = activeHeights.reduce((a, b) => a + b, 0) + Math.max(0, activeHeights.length - 1) * layout.gap;
+        let y = Math.max(layout.padY, Math.round((cardH - totalRightH) / 2));
+
+        if (showTitle) {
+          ctx.textAlign = "left";
+          ctx.textBaseline = "top";
+          ctx.fillStyle = theme.text;
+          ctx.font = titleFont;
+          for (const l of titleLines) {
+            ctx.fillText(l, rightX, y);
+            y += layout.titleLineH;
+          }
+          y += layout.authorGap;
+          ctx.fillStyle = theme.muted;
+          ctx.font = authorFont;
+          ctx.fillText(book.author, rightX, y);
+          y += layout.authorSize + layout.gap;
+        }
+
+        const rowBottomY = y + Math.round(layout.percentSize * 0.85);
+        ctx.textBaseline = "alphabetic";
+        ctx.textAlign = "left";
+        ctx.fillStyle = theme.text;
+        ctx.font = percentFont;
+        ctx.fillText(`${progress}%`, rightX, rowBottomY);
+
+        ctx.textAlign = "right";
+        ctx.fillStyle = theme.muted;
+        ctx.font = pagesFont;
+        ctx.fillText(pagesLabel, rightX + rightW, rowBottomY);
+
+        y = rowBottomY + layout.progressHeaderGap;
+        const barRadius = Math.round(layout.barH / 2);
+        roundRect(rightX, y, rightW, layout.barH, barRadius);
+        ctx.fillStyle = theme.track;
+        ctx.fill();
+
+        const fillW = Math.max(layout.barH, Math.round((rightW * Math.max(progress, 2)) / 100));
+        roundRect(rightX, y, fillW, layout.barH, barRadius);
+        ctx.fillStyle = theme.fill;
+        ctx.fill();
+        y += layout.barH;
+
+        if (hasQuote) {
+          y += layout.gap;
+          ctx.textAlign = "left";
+          ctx.textBaseline = "top";
+          ctx.fillStyle = theme.text;
+          ctx.font = quoteFont;
+          for (const l of quoteLines) {
+            ctx.fillText(l, rightX, y);
+            y += layout.quoteLineH;
+          }
+        }
+      } else {
+        const maxContentW = cardW - layout.padX * 2;
+        ctx.font = titleFont;
+        const titleLines = showTitle ? wrapLines(book.title, maxContentW, 2) : [];
+        const titleBlockH = showTitle
+          ? layout.headerGap + titleLines.length * layout.titleLineH + layout.authorGap + layout.authorSize
+          : 0;
+
+        ctx.font = quoteFont;
+        const quoteLines = hasQuote ? wrapLines(`“${trimmedQuote}”`, maxContentW, layout.quoteMaxLines) : [];
+        const quoteBlockH = hasQuote ? layout.gap + quoteLines.length * layout.quoteLineH : 0;
+
+        const progressBlockH = layout.gap + Math.round(layout.percentSize * 0.9) + layout.progressHeaderGap + layout.barH;
+        const totalH = layout.coverH + titleBlockH + progressBlockH + quoteBlockH;
+        let y = Math.max(layout.padY, Math.round((cardH - totalH) / 2));
+
+        const coverX = Math.round((cardW - layout.coverW) / 2);
+        await drawCover(coverX, y);
+        y += layout.coverH;
+
+        if (theme.textShadow) {
+          ctx.shadowColor = "rgba(0,0,0,0.45)";
+          ctx.shadowBlur = 20;
+          ctx.shadowOffsetY = 4;
+        }
+
+        if (showTitle) {
+          y += layout.headerGap;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "top";
+          ctx.fillStyle = theme.text;
+          ctx.font = titleFont;
+          for (const l of titleLines) {
+            ctx.fillText(l, cardW / 2, y);
+            y += layout.titleLineH;
+          }
+          y += layout.authorGap;
+          ctx.fillStyle = theme.muted;
+          ctx.font = authorFont;
+          ctx.fillText(book.author, cardW / 2, y);
+          y += layout.authorSize;
+        }
+
+        y += layout.gap;
+        const leftX = layout.padX;
+        const rightX = cardW - layout.padX;
+        const rowBottomY = y + Math.round(layout.percentSize * 0.85);
+        ctx.textBaseline = "alphabetic";
+        ctx.textAlign = "left";
+        ctx.fillStyle = theme.text;
+        ctx.font = percentFont;
+        ctx.fillText(`${progress}%`, leftX, rowBottomY);
+
+        ctx.textAlign = "right";
+        ctx.fillStyle = theme.muted;
+        ctx.font = pagesFont;
+        ctx.fillText(pagesLabel, rightX, rowBottomY);
+
+        y = rowBottomY + layout.progressHeaderGap;
+        const barRadius = Math.round(layout.barH / 2);
+        roundRect(leftX, y, maxContentW, layout.barH, barRadius);
+        ctx.fillStyle = theme.track;
+        ctx.fill();
+
+        const fillW = Math.max(layout.barH, Math.round((maxContentW * Math.max(progress, 2)) / 100));
+        roundRect(leftX, y, fillW, layout.barH, barRadius);
+        ctx.fillStyle = theme.fill;
+        ctx.fill();
+        y += layout.barH;
+
+        if (hasQuote) {
+          y += layout.gap;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "top";
+          ctx.fillStyle = theme.text;
+          ctx.font = quoteFont;
+          for (const l of quoteLines) {
+            ctx.fillText(l, cardW / 2, y);
+            y += layout.quoteLineH;
+          }
         }
       }
 
+      const fileName = orientation === "horizontal" ? "card-lumina-horizontal.png" : "card-lumina.png";
       const blob = await new Promise<Blob>((resolve, reject) =>
         canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("blob"))), "image/png"),
       );
-      const file = new File([blob], "card-lumina.png", { type: "image/png" });
+      const file = new File([blob], fileName, { type: "image/png" });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({ files: [file], title: "Card Lumina" });
       } else {
         const blobUrl = URL.createObjectURL(blob);
         const anchor = document.createElement("a");
         anchor.href = blobUrl;
-        anchor.download = "card-lumina.png";
+        anchor.download = fileName;
         document.body.appendChild(anchor);
         anchor.click();
         anchor.remove();
         setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
-        toast.success("card-lumina.png salvo", { description: "1080x1920 - pronto para os Stories." });
+        toast.success(`${fileName} salvo`, {
+          description:
+            orientation === "horizontal" ? "1920×1080 — formato horizontal." : "1080×1920 — pronto para os Stories.",
+        });
       }
     } catch {
       toast.error("Não foi possível gerar a imagem. Tente novamente.");
@@ -945,8 +1408,8 @@ export default function StoryCardDialog({
     try {
       await document.fonts.ready;
       const canvas = document.createElement("canvas");
-      canvas.width = CARD_W;
-      canvas.height = CARD_H;
+      canvas.width = cardW;
+      canvas.height = cardH;
       const ctx = canvas.getContext("2d");
       if (!ctx) throw new Error("no ctx");
 
@@ -985,37 +1448,125 @@ export default function StoryCardDialog({
         return lines;
       };
 
+      const drawBrandLogo = (startX: number, topY: number, badgeSize: number, textSize: number) => {
+        const logoGap = Math.round(badgeSize * 0.28);
+        const radius = Math.round(badgeSize * 0.28);
+        const offset = Math.round(badgeSize * 0.12);
+        const iconScale = (badgeSize * 0.71) / 120;
+
+        ctx.save();
+        ctx.translate(startX + badgeSize / 2, topY + badgeSize / 2);
+        ctx.rotate((-5 * Math.PI) / 180);
+
+        roundRect(-badgeSize / 2 + offset, -badgeSize / 2 + offset, badgeSize, badgeSize, radius);
+        ctx.fillStyle = "#b79aff";
+        ctx.fill();
+
+        roundRect(-badgeSize / 2, -badgeSize / 2, badgeSize, badgeSize, radius);
+        ctx.fillStyle = "#f7c948";
+        ctx.fill();
+
+        ctx.scale(iconScale, iconScale);
+        ctx.translate(-60, -60);
+        ctx.strokeStyle = "#1a1726";
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.lineWidth = 4.5;
+
+        const rays = [
+          [60, 10, 60, 21],
+          [45, 14, 49, 23],
+          [75, 14, 71, 23],
+          [31, 22, 38, 29],
+          [89, 22, 82, 29],
+        ];
+        for (const [x1, y1, x2, y2] of rays) {
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+        }
+
+        ctx.beginPath();
+        ctx.moveTo(32, 42);
+        ctx.bezierCurveTo(40, 31.5, 50, 27.5, 60, 27.5);
+        ctx.bezierCurveTo(70, 27.5, 80, 31.5, 88, 42);
+        ctx.bezierCurveTo(80, 51.5, 70, 55.5, 60, 55.5);
+        ctx.bezierCurveTo(50, 55.5, 40, 51.5, 32, 42);
+        ctx.stroke();
+
+        ctx.fillStyle = "#1a1726";
+        ctx.beginPath();
+        ctx.arc(60, 41.5, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#fffbf2";
+        ctx.beginPath();
+        ctx.arc(57.4, 38.8, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(60, 76);
+        ctx.bezierCurveTo(49, 70, 35, 68, 22, 70);
+        ctx.lineTo(16, 99);
+        ctx.bezierCurveTo(31, 96.5, 47, 98.5, 60, 104);
+        ctx.bezierCurveTo(73, 98.5, 89, 96.5, 104, 99);
+        ctx.lineTo(98, 70);
+        ctx.bezierCurveTo(85, 68, 71, 70, 60, 76);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(60, 76);
+        ctx.lineTo(60, 104);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(14, 82);
+        ctx.lineTo(10, 107);
+        ctx.bezierCurveTo(28, 104.5, 46, 106.5, 60, 111);
+        ctx.bezierCurveTo(74, 106.5, 92, 104.5, 110, 107);
+        ctx.lineTo(106, 82);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = t.text;
+        ctx.font = `900 ${textSize}px 'Playfair Display Variable', Georgia, serif`;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText("Lumina", startX + badgeSize + logoGap, topY + badgeSize / 2 + 2);
+      };
+
       // 1. Fundo
       if (milestoneBg === "lumina") {
-        const grad = ctx.createLinearGradient(0, 0, CARD_W * 0.25, CARD_H);
+        const grad = ctx.createLinearGradient(0, 0, cardW * 0.25, cardH);
         grad.addColorStop(0, "#241f35");
         grad.addColorStop(1, "#13111c");
         ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, CARD_W, CARD_H);
+        ctx.fillRect(0, 0, cardW, cardH);
 
-        const glow = ctx.createRadialGradient(CARD_W * 0.82, CARD_H * 0.16, 10, CARD_W * 0.82, CARD_H * 0.16, 480);
+        const glow = ctx.createRadialGradient(cardW * 0.82, cardH * 0.16, 10, cardW * 0.82, cardH * 0.16, 480);
         glow.addColorStop(0, "rgba(183, 154, 255, 0.26)");
         glow.addColorStop(1, "rgba(183, 154, 255, 0)");
         ctx.fillStyle = glow;
-        ctx.fillRect(0, 0, CARD_W, CARD_H);
+        ctx.fillRect(0, 0, cardW, cardH);
       } else if (milestoneBg === "marigold") {
-        const grad = ctx.createLinearGradient(0, 0, CARD_W * 0.25, CARD_H);
+        const grad = ctx.createLinearGradient(0, 0, cardW * 0.25, cardH);
         grad.addColorStop(0, "#fbe07a");
         grad.addColorStop(1, "#f7c948");
         ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, CARD_W, CARD_H);
+        ctx.fillRect(0, 0, cardW, cardH);
       } else if (milestoneBg === "lavender") {
-        const grad = ctx.createLinearGradient(0, 0, CARD_W * 0.25, CARD_H);
+        const grad = ctx.createLinearGradient(0, 0, cardW * 0.25, cardH);
         grad.addColorStop(0, "#dfd2ff");
         grad.addColorStop(1, "#b79aff");
         ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, CARD_W, CARD_H);
+        ctx.fillRect(0, 0, cardW, cardH);
       } else if (milestoneBg === "black") {
         ctx.fillStyle = "#0d0d0f";
-        ctx.fillRect(0, 0, CARD_W, CARD_H);
+        ctx.fillRect(0, 0, cardW, cardH);
       } else if (milestoneBg === "white") {
         ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, CARD_W, CARD_H);
+        ctx.fillRect(0, 0, cardW, cardH);
       }
 
       if (t.textShadow) {
@@ -1024,162 +1575,144 @@ export default function StoryCardDialog({
         ctx.shadowOffsetY = 4;
       }
 
-      // 2. Topo: Logo Lumina
-      ctx.font = "900 54px 'Playfair Display Variable', Georgia, serif";
-      const wordW = ctx.measureText("Lumina").width;
-      const badgeSize = 84;
-      const logoGap = 24;
-      const totalLogoW = badgeSize + logoGap + wordW;
-      const logoStartX = (CARD_W - totalLogoW) / 2;
-      const logoTopY = 140;
-
-      ctx.save();
-      ctx.translate(logoStartX + badgeSize / 2, logoTopY + badgeSize / 2);
-      ctx.rotate((-5 * Math.PI) / 180);
-
-      // Sombra lilás deslocada
-      roundRect(-badgeSize / 2 + 10, -badgeSize / 2 + 10, badgeSize, badgeSize, 24);
-      ctx.fillStyle = "#b79aff";
-      ctx.fill();
-
-      // Selo amarelo
-      roundRect(-badgeSize / 2, -badgeSize / 2, badgeSize, badgeSize, 24);
-      ctx.fillStyle = "#f7c948";
-      ctx.fill();
-
-      // Desenho do olho e livro (escala 60/120 = 0.5)
-      ctx.scale(0.5, 0.5);
-      ctx.translate(-60, -60);
-      ctx.strokeStyle = "#1a1726";
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      ctx.lineWidth = 4.5;
-
-      const rays = [
-        [60, 10, 60, 21],
-        [45, 14, 49, 23],
-        [75, 14, 71, 23],
-        [31, 22, 38, 29],
-        [89, 22, 82, 29],
-      ];
-      for (const [x1, y1, x2, y2] of rays) {
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
-      }
-
-      // Olho
-      ctx.beginPath();
-      ctx.moveTo(32, 42);
-      ctx.bezierCurveTo(40, 31.5, 50, 27.5, 60, 27.5);
-      ctx.bezierCurveTo(70, 27.5, 80, 31.5, 88, 42);
-      ctx.bezierCurveTo(80, 51.5, 70, 55.5, 60, 55.5);
-      ctx.bezierCurveTo(50, 55.5, 40, 51.5, 32, 42);
-      ctx.stroke();
-
-      ctx.fillStyle = "#1a1726";
-      ctx.beginPath();
-      ctx.arc(60, 41.5, 8.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = "#fffbf2";
-      ctx.beginPath();
-      ctx.arc(57.4, 38.8, 2.3, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Livro aberto
-      ctx.beginPath();
-      ctx.moveTo(60, 76);
-      ctx.bezierCurveTo(49, 70, 35, 68, 22, 70);
-      ctx.lineTo(16, 99);
-      ctx.bezierCurveTo(31, 96.5, 47, 98.5, 60, 104);
-      ctx.bezierCurveTo(73, 98.5, 89, 96.5, 104, 99);
-      ctx.lineTo(98, 70);
-      ctx.bezierCurveTo(85, 68, 71, 70, 60, 76);
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(60, 76);
-      ctx.lineTo(60, 104);
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(14, 82);
-      ctx.lineTo(10, 107);
-      ctx.bezierCurveTo(28, 104.5, 46, 106.5, 60, 111);
-      ctx.bezierCurveTo(74, 106.5, 92, 104.5, 110, 107);
-      ctx.lineTo(106, 82);
-      ctx.stroke();
-      ctx.restore();
-
-      ctx.fillStyle = t.text;
-      ctx.font = "900 54px 'Playfair Display Variable', Georgia, serif";
-      ctx.textAlign = "left";
-      ctx.textBaseline = "middle";
-      ctx.fillText("Lumina", logoStartX + badgeSize + logoGap, logoTopY + badgeSize / 2 + 2);
-
-      // 3. Centro: Pílula + Número + Subtítulo + Divisor + Frase
-      const pillLabel = "MARCO DE LEITURA";
-      ctx.font = "800 24px 'Outfit Variable', system-ui, sans-serif";
-      const pillTextW = ctx.measureText(pillLabel).width;
-      const pillW = pillTextW + 72;
-      const pillH = 60;
-      const pillY = 470;
-
-      roundRect((CARD_W - pillW) / 2, pillY, pillW, pillH, 999);
-      ctx.fillStyle = t.badgeBg;
-      ctx.fill();
-
-      ctx.fillStyle = t.badgeText;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(pillLabel, CARD_W / 2, pillY + pillH / 2 + 1);
-
-      const numSize = milestone >= 1000 ? 220 : 270;
-      ctx.font = `900 ${numSize}px 'Playfair Display Variable', Georgia, serif`;
-      ctx.fillStyle = t.accent;
-      ctx.textBaseline = "top";
-      const numY = pillY + pillH + 56;
-      ctx.fillText(String(milestone), CARD_W / 2, numY);
-
-      const subY = numY + Math.round(numSize * 0.92) + 24;
-      ctx.font = "800 64px 'Playfair Display Variable', Georgia, serif";
-      ctx.fillStyle = t.text;
-      ctx.fillText("livros concluídos", CARD_W / 2, subY);
-
-      const divY = subY + 136;
-      roundRect((CARD_W - 160) / 2, divY, 160, 8, 999);
-      ctx.fillStyle = t.divider;
-      ctx.fill();
-
       const trimmedQuote = milestoneQuote.trim();
       const trimmedAuthor = milestoneAuthor.trim();
-      if (trimmedQuote) {
-        const qFontSize = trimmedQuote.length > 150 ? 44 : 52;
-        const qLineH = Math.round(qFontSize * 1.32);
-        ctx.font = `italic 600 ${qFontSize}px 'Playfair Display Variable', Georgia, serif`;
+
+      if (orientation === "horizontal") {
+        drawBrandLogo(112, 84, 68, 44);
+        ctx.font = "600 20px 'Outfit Variable', system-ui, sans-serif";
+        ctx.fillStyle = t.muted;
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.fillText("SEU DIÁRIO DE LEITURAS DIGITAL", cardW - 112, 84 + 34);
+
+        const midY = 580;
+        const leftCenterX = trimmedQuote ? 112 + 320 : cardW / 2;
+
+        const pillLabel = "MARCO DE LEITURA";
+        ctx.font = "800 20px 'Outfit Variable', system-ui, sans-serif";
+        const pillW = ctx.measureText(pillLabel).width + 64;
+        const pillH = 52;
+        const numSize = milestone >= 1000 ? 185 : 225;
+        const leftBlockH = pillH + 36 + Math.round(numSize * 0.9) + 22 + 54;
+        const pillY = Math.round(midY - leftBlockH / 2);
+
+        roundRect(leftCenterX - pillW / 2, pillY, pillW, pillH, 999);
+        ctx.fillStyle = t.badgeBg;
+        ctx.fill();
+
+        ctx.fillStyle = t.badgeText;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(pillLabel, leftCenterX, pillY + pillH / 2 + 1);
+
+        const numY = pillY + pillH + 36;
+        ctx.font = `900 ${numSize}px 'Playfair Display Variable', Georgia, serif`;
+        ctx.fillStyle = t.accent;
+        ctx.textBaseline = "top";
+        ctx.fillText(String(milestone), leftCenterX, numY);
+
+        const subY = numY + Math.round(numSize * 0.9) + 22;
+        ctx.font = "800 50px 'Playfair Display Variable', Georgia, serif";
         ctx.fillStyle = t.text;
-        const qLines = wrapLines(`“${trimmedQuote}”`, 860, 5);
-        let qY = divY + 76;
-        for (const line of qLines) {
-          ctx.fillText(line, CARD_W / 2, qY);
-          qY += qLineH;
+        ctx.fillText("livros concluídos", leftCenterX, subY);
+
+        if (trimmedQuote) {
+          const divX = 112 + 640 + 84;
+          roundRect(divX, midY - 180, 6, 360, 999);
+          ctx.fillStyle = t.divider;
+          ctx.fill();
+
+          const qX = divX + 6 + 84;
+          const qMaxW = cardW - 112 - qX;
+          const qFontSize = trimmedQuote.length > 150 ? 38 : 44;
+          const qLineH = Math.round(qFontSize * 1.35);
+          ctx.font = `italic 600 ${qFontSize}px 'Playfair Display Variable', Georgia, serif`;
+          const qLines = wrapLines(`“${trimmedQuote}”`, qMaxW, 6);
+          const authorBlockH = trimmedAuthor ? 28 + 24 : 0;
+          const qBlockH = qLines.length * qLineH + authorBlockH;
+          let qY = Math.round(midY - qBlockH / 2);
+
+          ctx.fillStyle = t.text;
+          ctx.textAlign = "left";
+          ctx.textBaseline = "top";
+          for (const line of qLines) {
+            ctx.fillText(line, qX, qY);
+            qY += qLineH;
+          }
+          if (trimmedAuthor) {
+            ctx.font = "700 24px 'Outfit Variable', system-ui, sans-serif";
+            ctx.fillStyle = t.muted;
+            ctx.fillText(`— ${trimmedAuthor.toUpperCase()}`, qX, qY + 28);
+          }
         }
-        if (trimmedAuthor) {
-          ctx.font = "700 28px 'Outfit Variable', system-ui, sans-serif";
-          ctx.fillStyle = t.muted;
-          ctx.fillText(`— ${trimmedAuthor.toUpperCase()}`, CARD_W / 2, qY + 24);
+      } else {
+        ctx.font = "900 54px 'Playfair Display Variable', Georgia, serif";
+        const wordW = ctx.measureText("Lumina").width;
+        const badgeSize = 84;
+        const totalLogoW = badgeSize + Math.round(badgeSize * 0.28) + wordW;
+        drawBrandLogo((cardW - totalLogoW) / 2, 140, badgeSize, 54);
+
+        const pillLabel = "MARCO DE LEITURA";
+        ctx.font = "800 24px 'Outfit Variable', system-ui, sans-serif";
+        const pillW = ctx.measureText(pillLabel).width + 72;
+        const pillH = 60;
+        const pillY = 470;
+
+        roundRect((cardW - pillW) / 2, pillY, pillW, pillH, 999);
+        ctx.fillStyle = t.badgeBg;
+        ctx.fill();
+
+        ctx.fillStyle = t.badgeText;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(pillLabel, cardW / 2, pillY + pillH / 2 + 1);
+
+        const numSize = milestone >= 1000 ? 220 : 270;
+        ctx.font = `900 ${numSize}px 'Playfair Display Variable', Georgia, serif`;
+        ctx.fillStyle = t.accent;
+        ctx.textBaseline = "top";
+        const numY = pillY + pillH + 56;
+        ctx.fillText(String(milestone), cardW / 2, numY);
+
+        const subY = numY + Math.round(numSize * 0.92) + 24;
+        ctx.font = "800 64px 'Playfair Display Variable', Georgia, serif";
+        ctx.fillStyle = t.text;
+        ctx.fillText("livros concluídos", cardW / 2, subY);
+
+        const divY = subY + 136;
+        roundRect((cardW - 160) / 2, divY, 160, 8, 999);
+        ctx.fillStyle = t.divider;
+        ctx.fill();
+
+        if (trimmedQuote) {
+          const qFontSize = trimmedQuote.length > 150 ? 44 : 52;
+          const qLineH = Math.round(qFontSize * 1.32);
+          ctx.font = `italic 600 ${qFontSize}px 'Playfair Display Variable', Georgia, serif`;
+          ctx.fillStyle = t.text;
+          const qLines = wrapLines(`“${trimmedQuote}”`, 860, 5);
+          let qY = divY + 76;
+          for (const line of qLines) {
+            ctx.fillText(line, cardW / 2, qY);
+            qY += qLineH;
+          }
+          if (trimmedAuthor) {
+            ctx.font = "700 28px 'Outfit Variable', system-ui, sans-serif";
+            ctx.fillStyle = t.muted;
+            ctx.fillText(`— ${trimmedAuthor.toUpperCase()}`, cardW / 2, qY + 24);
+          }
         }
+
+        ctx.font = "600 24px 'Outfit Variable', system-ui, sans-serif";
+        ctx.fillStyle = t.muted;
+        ctx.textBaseline = "bottom";
+        ctx.fillText("SEU DIÁRIO DE LEITURAS DIGITAL", cardW / 2, cardH - 136);
       }
 
-      // 4. Rodapé
-      ctx.font = "600 24px 'Outfit Variable', system-ui, sans-serif";
-      ctx.fillStyle = t.muted;
-      ctx.textBaseline = "bottom";
-      ctx.fillText("SEU DIÁRIO DE LEITURAS DIGITAL", CARD_W / 2, CARD_H - 136);
-
-      const fileName = `marco-${milestone}-livros-lumina.png`;
+      const fileName =
+        orientation === "horizontal"
+          ? `marco-${milestone}-livros-lumina-horizontal.png`
+          : `marco-${milestone}-livros-lumina.png`;
       const blob = await new Promise<Blob>((resolve, reject) =>
         canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("blob"))), "image/png"),
       );
@@ -1195,7 +1728,10 @@ export default function StoryCardDialog({
         anchor.click();
         anchor.remove();
         setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
-        toast.success(`${fileName} salvo`, { description: "1080x1920 - pronto para os Stories." });
+        toast.success(`${fileName} salvo`, {
+          description:
+            orientation === "horizontal" ? "1920×1080 — formato horizontal." : "1080×1920 — pronto para os Stories.",
+        });
       }
     } catch {
       toast.error("Não foi possível gerar a imagem. Tente novamente.");
@@ -1209,27 +1745,74 @@ export default function StoryCardDialog({
     setQuote("");
   };
 
+  const orientationSelector = (
+    <div>
+      <p className="text-sm font-bold">Formato</p>
+      <div className="mt-2 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Formato do card">
+        <button
+          type="button"
+          role="radio"
+          aria-checked={orientation === "vertical"}
+          onClick={() => setOrientation("vertical")}
+          className={cn(
+            "flex items-center justify-center gap-2 rounded-[6px] border px-3 py-2 text-xs font-semibold transition-colors",
+            orientation === "vertical"
+              ? "border-primary bg-primary/10 text-foreground ring-1 ring-primary/30"
+              : "border-border text-muted-foreground hover:bg-secondary",
+          )}
+          data-testid="story-card-orientation-vertical"
+        >
+          <Smartphone size={14} /> Vertical (9:16)
+        </button>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={orientation === "horizontal"}
+          onClick={() => setOrientation("horizontal")}
+          className={cn(
+            "flex items-center justify-center gap-2 rounded-[6px] border px-3 py-2 text-xs font-semibold transition-colors",
+            orientation === "horizontal"
+              ? "border-primary bg-primary/10 text-foreground ring-1 ring-primary/30"
+              : "border-border text-muted-foreground hover:bg-secondary",
+          )}
+          data-testid="story-card-orientation-horizontal"
+        >
+          <Monitor size={14} /> Horizontal (16:9)
+        </button>
+      </div>
+    </div>
+  );
+
+  const previewMaxWidth = orientation === "horizontal" ? 360 : 270;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl" data-testid="story-card-dialog">
+      <DialogContent
+        className={cn(
+          "max-h-[92vh] overflow-y-auto",
+          orientation === "horizontal" ? "sm:max-w-4xl" : "sm:max-w-3xl",
+        )}
+        data-testid="story-card-dialog"
+      >
         <DialogHeader>
           <DialogTitle className="font-serif text-2xl" data-testid="story-card-dialog-title">
             Card para Stories
           </DialogTitle>
           <DialogDescription data-testid="story-card-dialog-description">
-            Imagem vertical 9:16 em 1080×1920px, pronta para postar.
+            {orientation === "horizontal"
+              ? "Imagem horizontal 16:9 em 1920×1080px, pronta para compartilhar."
+              : "Imagem vertical 9:16 em 1080×1920px, pronta para postar."}
           </DialogDescription>
         </DialogHeader>
 
-        {/* Alternador de modo: Livro ou Marco de 50 em 50 */}
-        <div className="grid grid-cols-2 gap-2 rounded-xl bg-secondary/70 p-1" role="tablist" aria-label="Tipo de card">
+        <div className="grid grid-cols-2 gap-2 rounded-[8px] bg-secondary/70 p-1" role="tablist" aria-label="Tipo de card">
           <button
             type="button"
             role="tab"
             aria-selected={mode === "book"}
             onClick={() => setMode("book")}
             className={cn(
-              "flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-bold transition",
+              "flex items-center justify-center gap-2 rounded-[6px] py-2 text-xs font-bold transition",
               mode === "book" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
             )}
             data-testid="story-card-mode-book"
@@ -1242,49 +1825,40 @@ export default function StoryCardDialog({
             aria-selected={mode === "milestone"}
             onClick={() => setMode("milestone")}
             className={cn(
-              "flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-bold transition",
+              "flex items-center justify-center gap-2 rounded-[6px] py-2 text-xs font-bold transition",
               mode === "milestone" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
             )}
             data-testid="story-card-mode-milestone"
           >
-            <Award size={14} /> Marco de leitura 
+            <Award size={14} /> Marco de leitura
           </button>
         </div>
 
         {mode === "milestone" ? (
-          <div className="grid gap-6 md:grid-cols-[auto_1fr]">
-            <div className="mx-auto">
-              <div
-                className="relative overflow-hidden rounded-2xl ring-1 ring-foreground/10"
-                style={{
-                  width: PREVIEW_W,
-                  height: CARD_H * SCALE,
-                  background:
-                    milestoneBg === "transparent"
-                      ? "repeating-conic-gradient(#3f3f46 0% 25%, #52525b 0% 50%) 50% / 16px 16px"
-                      : undefined,
-                }}
-                data-testid="milestone-story-card-preview"
+          <div className={cn("grid gap-6", orientation === "horizontal" ? "md:grid-cols-[360px_1fr]" : "md:grid-cols-[270px_1fr]")}>
+            <div className="w-full">
+              <ScaledPreview
+                cardW={cardW}
+                cardH={cardH}
+                maxWidth={previewMaxWidth}
+                transparent={milestoneBg === "transparent"}
+                testId="milestone-story-card-preview"
               >
-                <div style={{ transform: `scale(${SCALE})`, transformOrigin: "top left", width: CARD_W, height: CARD_H }}>
-                  <MilestoneStoryCard
-                    milestone={milestone}
-                    theme={activeMilestoneTheme}
-                    quote={milestoneQuote}
-                    quoteAuthor={milestoneAuthor}
-                  />
-                </div>
-              </div>
-              <p className="mt-2 text-center font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-                1080 × 1920 px
-              </p>
+                <MilestoneStoryCard
+                  milestone={milestone}
+                  theme={activeMilestoneTheme}
+                  quote={milestoneQuote}
+                  quoteAuthor={milestoneAuthor}
+                  orientation={orientation}
+                />
+              </ScaledPreview>
             </div>
 
             <div className="space-y-5">
-             <div>
+              <div>
                 <p className="text-sm font-bold">Último marco conquistado</p>
                 {unlockedMilestones.length > 0 ? (
-                  <div className="mt-2 flex items-center justify-between rounded-xl border border-primary/30 bg-primary/5 px-4 py-3">
+                  <div className="mt-2 flex items-center justify-between rounded-[8px] border border-primary/30 bg-primary/5 px-4 py-3">
                     <div>
                       <p className="font-serif text-lg font-black leading-none text-primary">
                         {milestone} livros concluídos
@@ -1297,13 +1871,15 @@ export default function StoryCardDialog({
                     <Award size={20} className="shrink-0 text-primary" />
                   </div>
                 ) : (
-                  <p className="mt-1.5 rounded-xl border border-border bg-secondary/40 p-3 text-xs text-muted-foreground">
+                  <p className="mt-1.5 rounded-[8px] border border-border bg-secondary/40 p-3 text-xs text-muted-foreground">
                     Você tem <strong>{computedFinished}</strong>{" "}
                     {computedFinished === 1 ? "livro concluído" : "livros concluídos"}. Complete{" "}
                     <strong>{10 - computedFinished}</strong> para desbloquear seu primeiro marco oficial (prévia de 10 livros abaixo).
                   </p>
                 )}
               </div>
+
+              {orientationSelector}
 
               <div>
                 <p className="text-sm font-bold">Fundo</p>
@@ -1316,11 +1892,11 @@ export default function StoryCardDialog({
                       aria-checked={milestoneBg === option.id}
                       onClick={() => setMilestoneBg(option.id)}
                       className={cn(
-                        "flex flex-col items-center gap-1.5 rounded-xl border p-2 text-xs font-semibold transition-[border-color,transform] hover:-translate-y-0.5",
-                        milestoneBg === option.id ? "border-primary ring-2 ring-primary/30" : "border-border",
+                        "flex flex-col items-center gap-1.5 rounded-[8px] border p-2 text-xs font-semibold transition-colors",
+                        milestoneBg === option.id ? "border-primary ring-2 ring-primary/30" : "border-border hover:bg-secondary/50",
                       )}
                     >
-                      <span className="h-8 w-full rounded-lg ring-1 ring-foreground/10" style={{ background: option.swatch }} />
+                      <span className="h-8 w-full rounded-[5px] ring-1 ring-foreground/10" style={{ background: option.swatch }} />
                       {option.label}
                     </button>
                   ))}
@@ -1349,7 +1925,7 @@ export default function StoryCardDialog({
                   value={milestoneAuthor}
                   onChange={(e) => setMilestoneAuthor(e.target.value)}
                   placeholder="Autor(a) da frase (opcional)"
-                  className="mt-2 h-9 w-full rounded-lg border border-input bg-background px-3 text-xs font-medium"
+                  className="mt-2 h-9 w-full rounded-[6px] border border-input bg-background px-3 text-xs font-medium"
                 />
                 <div className="mt-2.5 space-y-1.5">
                   <p className="text-xs font-semibold text-muted-foreground">Sugestões rápidas</p>
@@ -1363,7 +1939,7 @@ export default function StoryCardDialog({
                           setMilestoneAuthor(preset.author);
                         }}
                         className={cn(
-                          "w-full rounded-lg border px-3 py-2 text-left transition hover:bg-secondary",
+                          "w-full rounded-[6px] border px-3 py-2 text-left transition hover:bg-secondary",
                           milestoneQuote === preset.text ? "border-primary bg-primary/5" : "border-border",
                         )}
                       >
@@ -1386,32 +1962,25 @@ export default function StoryCardDialog({
             Adicione um livro à estante para montar seu card.
           </p>
         ) : (
-          <div className="grid gap-6 md:grid-cols-[auto_1fr]">
-            <div className="mx-auto">
-              <div
-                className="relative overflow-hidden rounded-2xl ring-1 ring-foreground/10"
-                style={{
-                  width: PREVIEW_W,
-                  height: CARD_H * SCALE,
-                  background:
-                    background === "transparent"
-                      ? "repeating-conic-gradient(#3f3f46 0% 25%, #52525b 0% 50%) 50% / 16px 16px"
-                      : undefined,
-                }}
-                data-testid="story-card-preview"
+          <div className={cn("grid gap-6", orientation === "horizontal" ? "md:grid-cols-[360px_1fr]" : "md:grid-cols-[270px_1fr]")}>
+            <div className="w-full">
+              <ScaledPreview
+                cardW={cardW}
+                cardH={cardH}
+                maxWidth={previewMaxWidth}
+                transparent={background === "transparent"}
+                loading={coverLoading}
+                testId="story-card-preview"
               >
-                <div style={{ transform: `scale(${SCALE})`, transformOrigin: "top left", width: CARD_W, height: CARD_H }}>
-                  <StoryCard book={book} cover={coverData} theme={theme} showTitle={showTitle} quote={quote} />
-                </div>
-                {coverLoading && (
-                  <div className="absolute inset-0 grid place-items-center bg-background/40 backdrop-blur-sm" data-testid="story-card-cover-loading">
-                    <LoaderCircle className="animate-spin" />
-                  </div>
-                )}
-              </div>
-              <p className="mt-2 text-center font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground" data-testid="story-card-size-label">
-                1080 × 1920 px
-              </p>
+                <StoryCard
+                  book={book}
+                  cover={coverData}
+                  theme={theme}
+                  showTitle={showTitle}
+                  quote={quote}
+                  orientation={orientation}
+                />
+              </ScaledPreview>
             </div>
 
             <div className="space-y-5">
@@ -1420,7 +1989,7 @@ export default function StoryCardDialog({
                 <select
                   value={bookId}
                   onChange={(event) => pick(event.target.value)}
-                  className="mt-1 h-9 w-full rounded-lg border border-input bg-background px-3 text-sm font-normal"
+                  className="mt-1 h-9 w-full rounded-[6px] border border-input bg-background px-3 text-sm font-normal"
                   data-testid="story-card-book-select"
                 >
                   {books.map((b) => (
@@ -1430,6 +1999,8 @@ export default function StoryCardDialog({
                   ))}
                 </select>
               </label>
+
+              {orientationSelector}
 
               <div>
                 <p className="text-sm font-bold" data-testid="story-card-background-label">
@@ -1444,13 +2015,13 @@ export default function StoryCardDialog({
                       aria-checked={background === option.id}
                       onClick={() => setBackground(option.id)}
                       className={cn(
-                        "flex flex-col items-center gap-1.5 rounded-xl border p-2 text-xs font-semibold transition-[border-color,transform] hover:-translate-y-0.5",
-                        background === option.id ? "border-primary ring-2 ring-primary/30" : "border-border",
+                        "flex flex-col items-center gap-1.5 rounded-[8px] border p-2 text-xs font-semibold transition-colors",
+                        background === option.id ? "border-primary ring-2 ring-primary/30" : "border-border hover:bg-secondary/50",
                       )}
                       data-testid={`story-card-bg-${option.id}`}
                     >
                       <span
-                        className="h-9 w-full rounded-lg ring-1 ring-foreground/10"
+                        className="h-9 w-full rounded-[5px] ring-1 ring-foreground/10"
                         style={{
                           background:
                             option.id === "cover" && cover.data
@@ -1467,11 +2038,11 @@ export default function StoryCardDialog({
               <button
                 type="button"
                 onClick={() => setShowTitle((value) => !value)}
-                className="flex w-full items-center justify-between rounded-xl border border-border px-3 py-2.5 text-sm font-semibold transition-[background-color] hover:bg-secondary"
+                className="flex w-full items-center justify-between rounded-[6px] border border-border px-3 py-2.5 text-sm font-semibold transition-colors hover:bg-secondary"
                 aria-pressed={showTitle}
                 data-testid="story-card-toggle-title"
               >
-                <span>Título e autor abaixo da capa</span>
+                <span>Exibir título e autor</span>
                 <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   {showTitle ? (
                     <>
@@ -1524,7 +2095,7 @@ export default function StoryCardDialog({
                         type="button"
                         onClick={() => setQuote(q.text.slice(0, MAX_QUOTE_LENGTH))}
                         className={cn(
-                          "line-clamp-2 w-full rounded-lg border px-3 py-2 text-left font-serif text-sm italic transition-[background-color] hover:bg-secondary",
+                          "line-clamp-2 w-full rounded-[6px] border px-3 py-2 text-left font-serif text-sm italic transition hover:bg-secondary",
                           quote === q.text ? "border-primary bg-primary/5" : "border-border",
                         )}
                         data-testid={`story-card-saved-quote-${q.id}`}
