@@ -1,6 +1,6 @@
 import { type ChangeEvent, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link2, Upload, X } from "lucide-react";
+import { Heart, Link2, Star, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { apiGet, apiPatch, apiPost } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,8 @@ const EMPTY: BookDraft = {
   review: "",
   reading_year: null,
   shelf: null,
+  rating: null,
+  favorite: false,
 };
 
 function compressImageToDataUrl(file: File, maxWidth = 420, maxHeight = 640, quality = 0.82): Promise<string> {
@@ -59,7 +61,7 @@ function compressImageToDataUrl(file: File, maxWidth = 420, maxHeight = 640, qua
   });
 }
 
-// Create (no `book`) or edit an existing book, including cover, review, reading year, shelf, and challenge tags.
+// Create (no `book`) or edit an existing book, including cover, rating, favorite, review, reading year, shelf, and challenge tags.
 export default function BookForm({ book, onDone }: { book?: Book; onDone: () => void }) {
   const client = useQueryClient();
   const [draft, setDraft] = useState<BookDraft>(
@@ -75,6 +77,8 @@ export default function BookForm({ book, onDone }: { book?: Book; onDone: () => 
           review: book.review ?? "",
           reading_year: book.reading_year ?? null,
           shelf: book.shelf ?? null,
+          rating: book.rating ?? null,
+          favorite: Boolean(book.favorite),
         }
       : EMPTY,
   );
@@ -109,11 +113,14 @@ export default function BookForm({ book, onDone }: { book?: Book; onDone: () => 
         review: reviewText.trim(),
         reading_year: draft.reading_year ?? null,
         shelf: (draft.shelf ?? "").trim() || null,
+        rating: draft.rating ?? null,
+        favorite: Boolean(draft.favorite),
       };
       return book ? apiPatch<Book>(`/books/${book.id}`, payload) : apiPost<Book>("/books", payload);
     },
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["books"] });
+      if (book) void client.invalidateQueries({ queryKey: ["book", book.id] });
       void client.invalidateQueries({ queryKey: ["challenges"] });
       toast.success(book ? "Livro atualizado" : "Livro adicionado à sua estante");
       onDone();
@@ -356,6 +363,60 @@ export default function BookForm({ book, onDone }: { book?: Book; onDone: () => 
           ))}
         </select>
       </label>
+
+      <div className="space-y-1.5">
+        <span className="block text-sm font-bold">Avaliação e favorito</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-input bg-background px-3 py-2">
+          <div className="flex items-center gap-1" role="group" aria-label="Nota em estrelas">
+            {[1, 2, 3, 4, 5].map((star) => {
+              const active = (draft.rating ?? 0) >= star;
+              return (
+                <button
+                  key={star}
+                  type="button"
+                  onClick={() =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      rating: prev.rating === star ? null : star,
+                    }))
+                  }
+                  className="rounded p-0.5 transition-transform hover:scale-110 focus:outline-none focus:ring-1 focus:ring-primary"
+                  aria-label={`${star} ${star === 1 ? "estrela" : "estrelas"}`}
+                  aria-pressed={draft.rating === star}
+                  data-testid={`${prefix}-star-${star}`}
+                >
+                  <Star
+                    size={18}
+                    className={
+                      active
+                        ? "fill-amber-400 text-amber-400"
+                        : "text-muted-foreground/35 hover:text-amber-400"
+                    }
+                  />
+                </button>
+              );
+            })}
+            <span className="ml-1.5 text-xs font-medium text-muted-foreground">
+              {draft.rating ? `${draft.rating}/5` : "Sem nota"}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setDraft((prev) => ({ ...prev, favorite: !prev.favorite }))}
+            className={`inline-flex items-center gap-1.5 rounded-[6px] border px-2.5 py-1 text-xs font-semibold transition-colors ${
+              draft.favorite
+                ? "border-rose-500/40 bg-rose-500/15 text-rose-500"
+                : "border-border text-muted-foreground hover:bg-secondary hover:text-foreground"
+            }`}
+            aria-pressed={Boolean(draft.favorite)}
+            data-testid={`${prefix}-favorite-toggle`}
+          >
+            <Heart size={14} className={draft.favorite ? "fill-rose-500 text-rose-500" : ""} />
+            {draft.favorite ? "Favorito" : "Favoritar"}
+          </button>
+        </div>
+      </div>
 
       {showReviewField && (
         <div className="space-y-1">
