@@ -17,6 +17,11 @@ const HORIZONTAL_H = 1080;
 const MAX_QUOTE_LENGTH = 500;
 const MAX_MILESTONE_QUOTE_LENGTH = 260;
 
+const STAR_SVG_PATH =
+  "M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z";
+const HEART_SVG_PATH =
+  "M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z";
+
 type CardMode = "book" | "milestone";
 type Orientation = "vertical" | "horizontal";
 type Background = "cover" | "black" | "white" | "transparent";
@@ -82,6 +87,8 @@ interface CardTheme {
   muted: string;
   track: string;
   fill: string;
+  starFill: string;
+  heartFill: string;
   textShadow?: string;
 }
 
@@ -176,6 +183,8 @@ interface CardLayout {
   titleLineH: number;
   authorSize: number;
   authorGap: number;
+  ratingSize: number;
+  ratingGap: number;
   percentSize: number;
   pagesSize: number;
   progressHeaderGap: number;
@@ -198,7 +207,7 @@ function getCardLayout(quote: string, orientation: Orientation): CardLayout {
       return {
         padX: 96,
         padY: 64,
-        gap: 64,
+        gap: 56,
         colGap: 88,
         headerGap: 0,
         coverW: 600,
@@ -208,6 +217,8 @@ function getCardLayout(quote: string, orientation: Orientation): CardLayout {
         titleLineH: 122,
         authorSize: 58,
         authorGap: 20,
+        ratingSize: 60,
+        ratingGap: 14,
         percentSize: 96,
         pagesSize: 62,
         progressHeaderGap: 26,
@@ -225,7 +236,7 @@ function getCardLayout(quote: string, orientation: Orientation): CardLayout {
       return {
         padX: 96,
         padY: 64,
-        gap: 48,
+        gap: 44,
         colGap: 84,
         headerGap: 0,
         coverW: 560,
@@ -235,6 +246,8 @@ function getCardLayout(quote: string, orientation: Orientation): CardLayout {
         titleLineH: 100,
         authorSize: 48,
         authorGap: 14,
+        ratingSize: 50,
+        ratingGap: 12,
         percentSize: 82,
         pagesSize: 54,
         progressHeaderGap: 22,
@@ -251,7 +264,7 @@ function getCardLayout(quote: string, orientation: Orientation): CardLayout {
     return {
       padX: 88,
       padY: 60,
-      gap: 40,
+      gap: 36,
       colGap: 76,
       headerGap: 0,
       coverW: 520,
@@ -261,6 +274,8 @@ function getCardLayout(quote: string, orientation: Orientation): CardLayout {
       titleLineH: 86,
       authorSize: 44,
       authorGap: 12,
+      ratingSize: 44,
+      ratingGap: 10,
       percentSize: 72,
       pagesSize: 48,
       progressHeaderGap: 18,
@@ -278,7 +293,7 @@ function getCardLayout(quote: string, orientation: Orientation): CardLayout {
     return {
       padX: 112,
       padY: 128,
-      gap: 68,
+      gap: 60,
       colGap: 0,
       headerGap: 44,
       coverW: 620,
@@ -288,6 +303,8 @@ function getCardLayout(quote: string, orientation: Orientation): CardLayout {
       titleLineH: 70,
       authorSize: 38,
       authorGap: 16,
+      ratingSize: 52,
+      ratingGap: 14,
       percentSize: 68,
       pagesSize: 46,
       progressHeaderGap: 20,
@@ -305,7 +322,7 @@ function getCardLayout(quote: string, orientation: Orientation): CardLayout {
     return {
       padX: 112,
       padY: 120,
-      gap: 60,
+      gap: 52,
       colGap: 0,
       headerGap: 40,
       coverW: 510,
@@ -315,6 +332,8 @@ function getCardLayout(quote: string, orientation: Orientation): CardLayout {
       titleLineH: 66,
       authorSize: 36,
       authorGap: 14,
+      ratingSize: 46,
+      ratingGap: 12,
       percentSize: 62,
       pagesSize: 44,
       progressHeaderGap: 18,
@@ -332,7 +351,7 @@ function getCardLayout(quote: string, orientation: Orientation): CardLayout {
     return {
       padX: 100,
       padY: 112,
-      gap: 46,
+      gap: 42,
       colGap: 0,
       headerGap: 30,
       coverW: 410,
@@ -342,6 +361,8 @@ function getCardLayout(quote: string, orientation: Orientation): CardLayout {
       titleLineH: 58,
       authorSize: 32,
       authorGap: 10,
+      ratingSize: 40,
+      ratingGap: 10,
       percentSize: 54,
       pagesSize: 40,
       progressHeaderGap: 16,
@@ -358,7 +379,7 @@ function getCardLayout(quote: string, orientation: Orientation): CardLayout {
   return {
     padX: 92,
     padY: 108,
-    gap: 38,
+    gap: 34,
     colGap: 0,
     headerGap: 24,
     coverW: 330,
@@ -368,6 +389,8 @@ function getCardLayout(quote: string, orientation: Orientation): CardLayout {
     titleLineH: 52,
     authorSize: 30,
     authorGap: 8,
+    ratingSize: 36,
+    ratingGap: 8,
     percentSize: 48,
     pagesSize: 38,
     progressHeaderGap: 14,
@@ -384,9 +407,25 @@ function getCardLayout(quote: string, orientation: Orientation): CardLayout {
 function themeFor(background: Background, palette: CoverPalette): CardTheme {
   switch (background) {
     case "black":
-      return { background: "#0d0d0f", text: "#ffffff", muted: "rgba(255,255,255,0.68)", track: "rgba(255,255,255,0.18)", fill: "#ffffff" };
+      return {
+        background: "#0d0d0f",
+        text: "#ffffff",
+        muted: "rgba(255,255,255,0.68)",
+        track: "rgba(255,255,255,0.18)",
+        fill: "#ffffff",
+        starFill: "#f7c948",
+        heartFill: "#f43f5e",
+      };
     case "white":
-      return { background: "#ffffff", text: "#111111", muted: "rgba(17,17,17,0.62)", track: "rgba(17,17,17,0.12)", fill: "#111111" };
+      return {
+        background: "#ffffff",
+        text: "#111111",
+        muted: "rgba(17,17,17,0.62)",
+        track: "rgba(17,17,17,0.14)",
+        fill: "#111111",
+        starFill: "#e0a106",
+        heartFill: "#e11d48",
+      };
     case "transparent":
       return {
         background: "transparent",
@@ -394,6 +433,8 @@ function themeFor(background: Background, palette: CoverPalette): CardTheme {
         muted: "rgba(255,255,255,0.9)",
         track: "rgba(255,255,255,0.35)",
         fill: "#ffffff",
+        starFill: "#f7c948",
+        heartFill: "#f43f5e",
         textShadow: "0 4px 28px rgba(0,0,0,0.55)",
       };
     default: {
@@ -402,8 +443,10 @@ function themeFor(background: Background, palette: CoverPalette): CardTheme {
         background: `linear-gradient(165deg, ${palette.from} 0%, ${palette.to} 100%)`,
         text: palette.text,
         muted: light ? "rgba(26,23,38,0.68)" : "rgba(255,255,255,0.75)",
-        track: light ? "rgba(26,23,38,0.16)" : "rgba(255,255,255,0.22)",
+        track: light ? "rgba(26,23,38,0.18)" : "rgba(255,255,255,0.22)",
         fill: palette.text,
+        starFill: light ? "#d99304" : "#f7c948",
+        heartFill: "#f43f5e",
       };
     }
   }
@@ -491,11 +534,12 @@ interface StoryCardProps {
   cover: string | null;
   theme: CardTheme;
   showTitle: boolean;
+  showRating: boolean;
   quote: string;
   orientation: Orientation;
 }
 
-function StoryCard({ book, cover, theme, showTitle, quote, orientation }: StoryCardProps) {
+function StoryCard({ book, cover, theme, showTitle, showRating, quote, orientation }: StoryCardProps) {
   const trimmedQuote = quote.trim();
   const hasQuote = trimmedQuote.length > 0;
   const { width: cardW, height: cardH } = getCardDimensions(orientation);
@@ -505,6 +549,10 @@ function StoryCard({ book, cover, theme, showTitle, quote, orientation }: StoryC
   const shadow: CSSProperties = theme.textShadow ? { textShadow: theme.textShadow } : {};
   const quoteFontFamily =
     layout.quoteFont === "serif" ? "'Playfair Display Variable', Georgia, serif" : "'Outfit Variable', system-ui, sans-serif";
+
+  const hasStars = Boolean(book.rating && book.rating > 0);
+  const hasHeart = Boolean(book.favorite);
+  const shouldShowRating = showRating && book.status === "finished" && (hasStars || hasHeart);
 
   const coverElement = cover ? (
     <img
@@ -573,6 +621,40 @@ function StoryCard({ book, cover, theme, showTitle, quote, orientation }: StoryC
       <div style={{ marginTop: layout.authorGap, fontSize: layout.authorSize, fontWeight: 500, color: theme.muted }}>
         {book.author}
       </div>
+    </div>
+  );
+
+  const ratingElement = shouldShowRating && (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: orientation === "horizontal" ? "flex-start" : "center",
+        gap: Math.round(layout.ratingSize * 0.45),
+        filter: theme.textShadow ? "drop-shadow(0 4px 16px rgba(0,0,0,0.45))" : undefined,
+      }}
+      data-testid="story-card-rating"
+    >
+      {hasStars && (
+        <div style={{ display: "flex", alignItems: "center", gap: layout.ratingGap }}>
+          {[1, 2, 3, 4, 5].map((star) => (
+            <svg
+              key={star}
+              viewBox="0 0 24 24"
+              width={layout.ratingSize}
+              height={layout.ratingSize}
+              aria-hidden="true"
+            >
+              <path d={STAR_SVG_PATH} fill={(book.rating ?? 0) >= star ? theme.starFill : theme.track} />
+            </svg>
+          ))}
+        </div>
+      )}
+      {hasHeart && (
+        <svg viewBox="0 0 24 24" width={layout.ratingSize} height={layout.ratingSize} aria-hidden="true">
+          <path d={HEART_SVG_PATH} fill={theme.heartFill} />
+        </svg>
+      )}
     </div>
   );
 
@@ -681,6 +763,7 @@ function StoryCard({ book, cover, theme, showTitle, quote, orientation }: StoryC
           }}
         >
           {titleElement}
+          {ratingElement}
           {progressElement}
           {quoteElement}
         </div>
@@ -710,6 +793,7 @@ function StoryCard({ book, cover, theme, showTitle, quote, orientation }: StoryC
         {coverElement}
         {titleElement}
       </div>
+      {ratingElement}
       {progressElement}
       {quoteElement}
     </div>
@@ -1054,6 +1138,7 @@ export default function StoryCardDialog({
   const [orientation, setOrientation] = useState<Orientation>("vertical");
   const [bookId, setBookId] = useState(initialBookId ?? "");
   const [showTitle, setShowTitle] = useState(true);
+  const [showRating, setShowRating] = useState(true);
   const [quote, setQuote] = useState("");
   const [background, setBackground] = useState<Background>("cover");
   const [milestone, setMilestone] = useState<number>(10);
@@ -1092,6 +1177,8 @@ export default function StoryCardDialog({
   const coverLoading = mode === "book" && Boolean(book?.cover_url) && cover.isLoading;
   const { width: cardW, height: cardH } = getCardDimensions(orientation);
 
+  const bookHasRatingOrFav = Boolean((book?.rating && book.rating > 0) || book?.favorite);
+
   const downloadBookCard = async () => {
     if (!book) return;
     setDownloading(true);
@@ -1123,6 +1210,49 @@ export default function StoryCardDialog({
       const layout = getCardLayout(quote, orientation);
       const progress = Math.round(book.progress);
       const pagesLabel = book.pages > 0 ? `${book.current_page} de ${book.pages} páginas` : `página ${book.current_page}`;
+      const hasStars = Boolean(book.rating && book.rating > 0);
+      const hasHeart = Boolean(book.favorite);
+      const shouldShowRating = showRating && book.status === "finished" && (hasStars || hasHeart);
+
+      const starPath = new Path2D(STAR_SVG_PATH);
+      const heartPath = new Path2D(HEART_SVG_PATH);
+
+      const drawRatingRow = (startX: number, topY: number) => {
+        const size = layout.ratingSize;
+        const scale = size / 24;
+        let x = startX;
+
+        if (hasStars) {
+          for (let i = 1; i <= 5; i++) {
+            ctx.save();
+            ctx.translate(x, topY);
+            ctx.scale(scale, scale);
+            ctx.fillStyle = (book.rating ?? 0) >= i ? theme.starFill : theme.track;
+            ctx.fill(starPath);
+            ctx.restore();
+            x += size + layout.ratingGap;
+          }
+          x -= layout.ratingGap;
+        }
+
+        if (hasHeart) {
+          if (hasStars) x += Math.round(size * 0.45);
+          ctx.save();
+          ctx.translate(x, topY);
+          ctx.scale(scale, scale);
+          ctx.fillStyle = theme.heartFill;
+          ctx.fill(heartPath);
+          ctx.restore();
+        }
+      };
+
+      const ratingRowWidth = () => {
+        const size = layout.ratingSize;
+        const starsW = hasStars ? 5 * size + 4 * layout.ratingGap : 0;
+        const heartW = hasHeart ? size : 0;
+        const sep = hasStars && hasHeart ? Math.round(size * 0.45) : 0;
+        return starsW + sep + heartW;
+      };
 
       const wrapLines = (text: string, maxW: number, maxLines: number) => {
         const lines: string[] = [];
@@ -1250,13 +1380,14 @@ export default function StoryCardDialog({
         ctx.font = titleFont;
         const titleLines = showTitle ? wrapLines(book.title, rightW, 2) : [];
         const titleBlockH = showTitle ? titleLines.length * layout.titleLineH + layout.authorGap + layout.authorSize : 0;
+        const ratingBlockH = shouldShowRating ? layout.ratingSize : 0;
 
         ctx.font = quoteFont;
         const quoteLines = hasQuote ? wrapLines(`“${trimmedQuote}”`, rightW, layout.quoteMaxLines) : [];
         const quoteBlockH = hasQuote ? quoteLines.length * layout.quoteLineH : 0;
 
         const progressBlockH = Math.round(layout.percentSize * 0.9) + layout.progressHeaderGap + layout.barH;
-        const activeHeights = [titleBlockH, progressBlockH, quoteBlockH].filter((h) => h > 0);
+        const activeHeights = [titleBlockH, ratingBlockH, progressBlockH, quoteBlockH].filter((h) => h > 0);
         const totalRightH = activeHeights.reduce((a, b) => a + b, 0) + Math.max(0, activeHeights.length - 1) * layout.gap;
         let y = Math.max(layout.padY, Math.round((cardH - totalRightH) / 2));
 
@@ -1274,6 +1405,11 @@ export default function StoryCardDialog({
           ctx.font = authorFont;
           ctx.fillText(book.author, rightX, y, rightW);
           y += layout.authorSize + layout.gap;
+        }
+
+        if (shouldShowRating) {
+          drawRatingRow(rightX, y);
+          y += layout.ratingSize + layout.gap;
         }
 
         const rowBottomY = y + Math.round(layout.percentSize * 0.85);
@@ -1318,13 +1454,14 @@ export default function StoryCardDialog({
         const titleBlockH = showTitle
           ? layout.headerGap + titleLines.length * layout.titleLineH + layout.authorGap + layout.authorSize
           : 0;
+        const ratingBlockH = shouldShowRating ? layout.gap + layout.ratingSize : 0;
 
         ctx.font = quoteFont;
         const quoteLines = hasQuote ? wrapLines(`“${trimmedQuote}”`, maxContentW, layout.quoteMaxLines) : [];
         const quoteBlockH = hasQuote ? layout.gap + quoteLines.length * layout.quoteLineH : 0;
 
         const progressBlockH = layout.gap + Math.round(layout.percentSize * 0.9) + layout.progressHeaderGap + layout.barH;
-        const totalH = layout.coverH + titleBlockH + progressBlockH + quoteBlockH;
+        const totalH = layout.coverH + titleBlockH + ratingBlockH + progressBlockH + quoteBlockH;
         let y = Math.max(layout.padY, Math.round((cardH - totalH) / 2));
 
         const coverX = Math.round((cardW - layout.coverW) / 2);
@@ -1352,6 +1489,13 @@ export default function StoryCardDialog({
           ctx.font = authorFont;
           ctx.fillText(book.author, cardW / 2, y, maxContentW);
           y += layout.authorSize;
+        }
+
+        if (shouldShowRating) {
+          y += layout.gap;
+          const rowW = ratingRowWidth();
+          drawRatingRow(Math.round((cardW - rowW) / 2), y);
+          y += layout.ratingSize;
         }
 
         y += layout.gap;
@@ -1555,7 +1699,6 @@ export default function StoryCardDialog({
         ctx.fillText("Lumina", startX + badgeSize + logoGap, topY + badgeSize / 2 + 2);
       };
 
-      // 1. Fundo
       if (milestoneBg === "lumina") {
         const grad = ctx.createLinearGradient(0, 0, cardW * 0.25, cardH);
         grad.addColorStop(0, "#241f35");
@@ -1996,6 +2139,7 @@ export default function StoryCardDialog({
                   cover={coverData}
                   theme={theme}
                   showTitle={showTitle}
+                  showRating={showRating}
                   quote={quote}
                   orientation={orientation}
                 />
@@ -2054,26 +2198,56 @@ export default function StoryCardDialog({
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setShowTitle((value) => !value)}
-                className="flex w-full items-center justify-between rounded-[6px] border border-border px-3 py-2.5 text-sm font-semibold transition-colors hover:bg-secondary"
-                aria-pressed={showTitle}
-                data-testid="story-card-toggle-title"
-              >
-                <span>Exibir título e autor</span>
-                <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  {showTitle ? (
-                    <>
-                      <Eye size={14} /> Visível
-                    </>
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => setShowTitle((value) => !value)}
+                  className="flex w-full items-center justify-between rounded-[6px] border border-border px-3 py-2.5 text-sm font-semibold transition-colors hover:bg-secondary"
+                  aria-pressed={showTitle}
+                  data-testid="story-card-toggle-title"
+                >
+                  <span>Exibir título e autor</span>
+                  <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    {showTitle ? (
+                      <>
+                        <Eye size={14} /> Visível
+                      </>
+                    ) : (
+                      <>
+                        <EyeOff size={14} /> Oculto
+                      </>
+                    )}
+                  </span>
+                </button>
+
+                {book.status === "finished" &&
+                  (bookHasRatingOrFav ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowRating((value) => !value)}
+                      className="flex w-full items-center justify-between rounded-[6px] border border-border px-3 py-2.5 text-sm font-semibold transition-colors hover:bg-secondary"
+                      aria-pressed={showRating}
+                      data-testid="story-card-toggle-rating"
+                    >
+                      <span>Exibir avaliação</span>
+                      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        {showRating ? (
+                          <>
+                            <Eye size={14} /> Visível
+                          </>
+                        ) : (
+                          <>
+                            <EyeOff size={14} /> Oculto
+                          </>
+                        )}
+                      </span>
+                    </button>
                   ) : (
-                    <>
-                      <EyeOff size={14} /> Oculto
-                    </>
-                  )}
-                </span>
-              </button>
+                    <p className="rounded-[6px] border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
+                      Dê uma nota de 1 a 5 estrelas ou favorite este livro para exibir a avaliação no card.
+                    </p>
+                  ))}
+              </div>
 
               <div>
                 <div className="flex items-center justify-between gap-2">
