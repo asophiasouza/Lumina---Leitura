@@ -60,6 +60,8 @@ class BookBase(BaseModel):
     reading_year: int | None = Field(default=None, ge=1900, le=2100)
     shelf: str | None = Field(default=None, max_length=60)
     shelf_order: int = Field(default=0, ge=0)
+    rating: int | None = Field(default=None, ge=1, le=5)
+    favorite: bool = False
 
     @field_validator("cover_url")
     @classmethod
@@ -104,6 +106,8 @@ class BookUpdate(BaseModel):
     reading_year: int | None = Field(default=None, ge=1900, le=2100)
     shelf: str | None = Field(default=None, max_length=60)
     shelf_order: int | None = Field(default=None, ge=0)
+    rating: int | None = Field(default=None, ge=1, le=5)
+    favorite: bool | None = None
 
     @field_validator("cover_url")
     @classmethod
