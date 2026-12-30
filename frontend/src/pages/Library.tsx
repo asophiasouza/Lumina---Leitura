@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, Layers, LoaderCircle, Pencil, Plus, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { BookOpen, Heart, Layers, LoaderCircle, Pencil, Plus, Search, SlidersHorizontal, Star, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { apiDelete, apiGet, apiPost } from "@/lib/api";
+import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -25,6 +25,8 @@ const statusStyle: Record<BookStatus, string> = {
   reading: "bg-violet-100 text-violet-950 border-violet-300",
   finished: "bg-emerald-100 text-emerald-950 border-emerald-300",
 };
+
+type FilterValue = BookStatus | "all" | "favorites";
 
 function Cover({
   book,
@@ -68,7 +70,7 @@ export default function Library() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [open, setOpen] = useState(params.get("add") === "1");
-  const [status, setStatus] = useState<BookStatus | "all">("all");
+  const [status, setStatus] = useState<FilterValue>("all");
   const [query, setQuery] = useState("");
   const [searchResults, setSearchResults] = useState<GoogleBookResult[]>([]);
   const [searched, setSearched] = useState(false);
@@ -76,9 +78,10 @@ export default function Library() {
   const [view, setView] = useState<"covers" | "shelf">("covers");
   const [toDelete, setToDelete] = useState<Book | null>(null);
 
+  const queryKeyStatus = status === "favorites" ? "all" : status;
   const books = useQuery({
-    queryKey: ["books", status],
-    queryFn: () => apiGet<Book[]>(status === "all" ? "/books" : `/books?status=${status}`),
+    queryKey: ["books", queryKeyStatus],
+    queryFn: () => apiGet<Book[]>(queryKeyStatus === "all" ? "/books" : `/books?status=${queryKeyStatus}`),
   });
   const allBooks = useQuery({
     queryKey: ["books", "all"],
@@ -86,6 +89,15 @@ export default function Library() {
   });
 
   const client = useQueryClient();
+
+  const quickUpdateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: { rating?: number | null; favorite?: boolean } }) =>
+      apiPatch<Book>(`/books/${id}`, data),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["books"] });
+    },
+    onError: () => toast.error("Não foi possível atualizar a avaliação."),
+  });
 
   const deleteMutation = useMutation({
     mutationFn: (book: Book) => apiDelete<void>(`/books/${book.id}`),
@@ -147,7 +159,11 @@ export default function Library() {
     }
   };
 
-  const visibleBooks = books.data || [];
+  const visibleBooks =
+    status === "favorites"
+      ? (books.data || []).filter((book) => Boolean(book.favorite))
+      : books.data || [];
+
   const totalPagesRead = (allBooks.data || []).reduce((sum, book) => {
     const pagesRead =
       book.status === "finished"
@@ -198,19 +214,22 @@ export default function Library() {
           data-testid="library-toolbar"
         >
           <div className="flex flex-wrap gap-2" data-testid="status-filters">
-            {(["all", "unread", "reading", "finished"] as const).map((value) => (
+            {(["all", "unread", "reading", "finished", "favorites"] as const).map((value) => (
               <button
                 type="button"
                 key={value}
                 onClick={() => setStatus(value)}
-                className={`rounded-[6px] border px-3.5 py-1.5 text-sm font-semibold transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-[6px] border px-3.5 py-1.5 text-sm font-semibold transition-colors ${
                   status === value
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-card hover:bg-secondary"
                 }`}
                 data-testid={value === "all" ? "filter-status-all" : `filter-status-${value}`}
               >
-                {value === "all" ? "Todos" : statusLabel[value]}
+                {value === "favorites" && (
+                  <Heart size={13} className={status === value ? "fill-current" : "text-rose-500"} />
+                )}
+                {value === "all" ? "Todos" : value === "favorites" ? "Favoritos" : statusLabel[value]}
               </button>
             ))}
           </div>
@@ -257,16 +276,30 @@ export default function Library() {
         ) : visibleBooks.length === 0 ? (
           <Card className="border-dashed bg-card/60" data-testid="library-empty-state">
             <CardContent className="flex flex-col items-center justify-center gap-4 py-20 text-center">
-              <BookOpen size={34} className="text-primary" />
-              <h2 className="font-serif text-2xl font-bold" data-testid="library-empty-title">
-                Sua estante está esperando uma primeira história.
-              </h2>
-              <p className="max-w-md text-sm text-muted-foreground" data-testid="library-empty-message">
-                Busque no Google Books ou cadastre manualmente — o importante é deixar a próxima leitura à vista.
-              </p>
-              <Button type="button" onClick={() => setOpen(true)} data-testid="library-empty-action">
-                <Plus size={16} /> Escolher primeiro livro
-              </Button>
+              {status === "favorites" ? (
+                <>
+                  <Heart size={34} className="text-rose-500" />
+                  <h2 className="font-serif text-2xl font-bold" data-testid="library-empty-title">
+                    Nenhum livro favoritado ainda.
+                  </h2>
+                  <p className="max-w-md text-sm text-muted-foreground" data-testid="library-empty-message">
+                    Toque no coração em qualquer capa para guardar seus livros preferidos aqui.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <BookOpen size={34} className="text-primary" />
+                  <h2 className="font-serif text-2xl font-bold" data-testid="library-empty-title">
+                    Sua estante está esperando uma primeira história.
+                  </h2>
+                  <p className="max-w-md text-sm text-muted-foreground" data-testid="library-empty-message">
+                    Busque no Google Books ou cadastre manualmente — o importante é deixar a próxima leitura à vista.
+                  </p>
+                  <Button type="button" onClick={() => setOpen(true)} data-testid="library-empty-action">
+                    <Plus size={16} /> Escolher primeiro livro
+                  </Button>
+                </>
+              )}
             </CardContent>
           </Card>
         ) : view === "shelf" ? (
@@ -290,6 +323,26 @@ export default function Library() {
                   >
                     <Cover book={book} interactive />
                   </Link>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      quickUpdateMutation.mutate({
+                        id: book.id,
+                        data: { favorite: !book.favorite },
+                      })
+                    }
+                    className={`absolute left-5 top-5 z-10 grid size-8 place-items-center rounded-[6px] bg-background/90 shadow-md backdrop-blur transition hover:bg-background ${
+                      book.favorite ? "opacity-100" : "sm:opacity-0 sm:group-hover:opacity-100"
+                    }`}
+                    aria-label={book.favorite ? `Remover ${book.title} dos favoritos` : `Favoritar ${book.title}`}
+                    aria-pressed={Boolean(book.favorite)}
+                    data-testid={`book-favorite-${book.id}`}
+                  >
+                    <Heart
+                      size={15}
+                      className={book.favorite ? "fill-rose-500 text-rose-500" : "text-muted-foreground"}
+                    />
+                  </button>
                   <button
                     type="button"
                     onClick={() => setEditing(book)}
@@ -326,6 +379,41 @@ export default function Library() {
                     <p className="mt-1 line-clamp-1 text-xs text-muted-foreground" data-testid={`book-author-${book.id}`}>
                       {book.author}
                     </p>
+                    <div
+                      className="mt-2 flex items-center gap-0.5"
+                      role="group"
+                      aria-label={`Avaliação de ${book.title}`}
+                      data-testid={`book-rating-${book.id}`}
+                    >
+                      {[1, 2, 3, 4, 5].map((star) => {
+                        const active = (book.rating ?? 0) >= star;
+                        return (
+                          <button
+                            key={star}
+                            type="button"
+                            onClick={() =>
+                              quickUpdateMutation.mutate({
+                                id: book.id,
+                                data: { rating: book.rating === star ? null : star },
+                              })
+                            }
+                            className="rounded p-0.5 transition-transform hover:scale-110 focus:outline-none focus:ring-1 focus:ring-primary"
+                            aria-label={`${star} ${star === 1 ? "estrela" : "estrelas"}`}
+                            aria-pressed={book.rating === star}
+                            data-testid={`book-star-${book.id}-${star}`}
+                          >
+                            <Star
+                              size={14}
+                              className={
+                                active
+                                  ? "fill-amber-400 text-amber-400"
+                                  : "text-muted-foreground/35 hover:text-amber-400"
+                              }
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                   <div data-testid={`book-progress-${book.id}`}>
                     <div className="mb-1 flex justify-between text-[10px] font-bold text-muted-foreground">
