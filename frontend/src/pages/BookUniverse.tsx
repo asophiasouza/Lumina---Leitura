@@ -5,16 +5,18 @@ import {
   ArrowLeft,
   BookOpen,
   ExternalLink,
+  Heart,
   ImagePlus,
   LoaderCircle,
   Music,
   Pencil,
   Plus,
   Sparkles,
+  Star,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { apiGet, apiPut } from "@/lib/api";
+import { apiGet, apiPatch, apiPut } from "@/lib/api";
 import type { Book, BookStatus } from "@/lib/types";
 import AppShell from "@/components/layout/AppShell";
 import BookForm from "@/components/books/BookForm";
@@ -201,6 +203,18 @@ export default function BookUniverse() {
     setVibeNotes(universeQuery.data.vibe_notes || "");
     setNotesDirty(false);
   }, [universeQuery.data]);
+
+  const quickBookMutation = useMutation({
+    mutationFn: (data: { rating?: number | null; favorite?: boolean }) =>
+      apiPatch<BookWithReview>(`/books/${bookId}`, data),
+    onSuccess: (updated) => {
+      client.setQueryData(["book", bookId], updated);
+      void client.invalidateQueries({ queryKey: ["books"] });
+    },
+    onError: () => {
+      toast.error("Não foi possível atualizar a avaliação.");
+    },
+  });
 
   const saveMutation = useMutation({
     mutationFn: (payload: BookUniversePayload) =>
@@ -428,6 +442,63 @@ export default function BookUniverse() {
                       {book.title}
                     </h1>
                     <p className="mt-1 text-base text-muted-foreground">{book.author}</p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div
+                      className="inline-flex items-center gap-1 rounded-full border border-border/80 bg-background/75 px-3 py-1.5 backdrop-blur"
+                      role="group"
+                      aria-label={`Avaliação de ${book.title}`}
+                      data-testid="book-universe-rating"
+                    >
+                      {[1, 2, 3, 4, 5].map((star) => {
+                        const active = (book.rating ?? 0) >= star;
+                        return (
+                          <button
+                            key={star}
+                            type="button"
+                            disabled={quickBookMutation.isPending}
+                            onClick={() =>
+                              quickBookMutation.mutate({
+                                rating: book.rating === star ? null : star,
+                              })
+                            }
+                            className="rounded p-0.5 transition-transform hover:scale-110 focus:outline-none focus:ring-1 focus:ring-primary"
+                            aria-label={`${star} ${star === 1 ? "estrela" : "estrelas"}`}
+                            aria-pressed={book.rating === star}
+                            data-testid={`book-universe-star-${star}`}
+                          >
+                            <Star
+                              size={16}
+                              className={
+                                active
+                                  ? "fill-amber-400 text-amber-400"
+                                  : "text-muted-foreground/40 hover:text-amber-400"
+                              }
+                            />
+                          </button>
+                        );
+                      })}
+                      <span className="ml-1.5 text-xs font-semibold text-muted-foreground">
+                        {book.rating ? `${book.rating}/5` : "Sem nota"}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={quickBookMutation.isPending}
+                      onClick={() => quickBookMutation.mutate({ favorite: !book.favorite })}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold backdrop-blur transition ${
+                        book.favorite
+                          ? "border-rose-500/40 bg-rose-500/15 text-rose-500 hover:bg-rose-500/20"
+                          : "border-border/80 bg-background/75 text-muted-foreground hover:bg-background hover:text-foreground"
+                      }`}
+                      aria-pressed={Boolean(book.favorite)}
+                      data-testid="book-universe-favorite"
+                    >
+                      <Heart size={14} className={book.favorite ? "fill-rose-500 text-rose-500" : ""} />
+                      {book.favorite ? "Favorito" : "Favoritar"}
+                    </button>
                   </div>
 
                   {book.challenge_tags?.length > 0 && (
