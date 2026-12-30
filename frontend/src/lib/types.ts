@@ -18,6 +18,8 @@ export interface Book {
   reading_year?: number | null;
   shelf?: string | null;
   shelf_order?: number;
+  rating?: number | null;
+  favorite?: boolean;
 }
 
 export interface BookDraft {
@@ -29,8 +31,11 @@ export interface BookDraft {
   status: BookStatus;
   current_page?: number;
   challenge_tags: string[];
+  review?: string;
   reading_year?: number | null;
   shelf?: string | null;
+  rating?: number | null;
+  favorite?: boolean;
 }
 
 export interface CustomShelf {
@@ -93,17 +98,4 @@ export interface ChallengeOverview {
   levels: number[];
   featured_id: string;
   themes: ChallengeTheme[];
-}
-export interface BookDraft {
-  title: string;
-  author: string;
-  cover_url?: string;
-  pages: number;
-  genre: string;
-  status: BookStatus;
-  current_page?: number;
-  challenge_tags: string[];
-  review?: string;
-  reading_year?: number | null;
-  shelf?: string | null;
 }
